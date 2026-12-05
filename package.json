@@ -4,6 +4,7 @@
   "packageManager": "bun@1.2.18",
   "workspaces": [
     "web",
+    "open-api/typescript-sdk",
     "rust/wasm/pkg"
   ],
   "scripts": {
@@ -17,7 +18,8 @@
     "lint:web": "eslint web/src --ext .ts,.tsx",
     "lint:web:fix": "eslint web/src --ext .ts,.tsx --fix",
     "preview:web": "turbo run preview --filter=@hornbill/web",
-    "test": "bun test"
+    "test": "bun test",
+    "generate:openapi": "open-api/bin/generate.sh"
   },
   "dependencies": {
     "@types/react": "^19.2.10",

@@ -1,0 +1,1453 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hornbill API",
+    "description": "API for Hornbill, a self-hosted video editor. Generated from the server code; do not edit by hand.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "summary": "Server health and capacity.",
+        "description": "Clients call this before choosing the server or the in-browser path for\nexport and captions. Returns 503 when the server cannot do work.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Server is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server is degraded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List your projects, most recently updated first.",
+        "operationId": "listProjects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create an empty project. Save its first document with `PUT\n/projects/{id}/document` and `baseVersion: 0`.",
+        "operationId": "createProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get a project and its latest document.",
+        "operationId": "getProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/document": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Save a new version of the project document.",
+        "description": "Optimistic locking: the save succeeds only if `baseVersion` is still the\ncurrent version. Otherwise it returns 409 with `currentVersion`; reload,\nthen retry. `document.metadata.id` must equal the project id.",
+        "operationId": "saveProjectDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale baseVersion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AudioElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "sourceType"
+            ],
+            "properties": {
+              "mediaId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retime": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RetimeConfig"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sourceType": {
+                "$ref": "#/components/schemas/AudioSourceType"
+              },
+              "sourceUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "An audio clip. The editor's `UploadAudioElement | LibraryAudioElement`\nunion is flattened here; [`crate::ProjectDocument::validate`] checks that\nthe field matching `sourceType` is present."
+      },
+      "AudioSourceType": {
+        "type": "string",
+        "description": "Where an audio element's samples come from.",
+        "enum": [
+          "upload",
+          "library"
+        ]
+      },
+      "BTreeMap": {
+        "type": "object",
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "number",
+              "format": "double"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "A parameter value: the editor's `ParamValue = number | string | boolean`."
+        },
+        "propertyNames": {
+          "type": "string"
+        }
+      },
+      "Background": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "color",
+              "type"
+            ],
+            "properties": {
+              "color": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "color"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "blurIntensity",
+              "type"
+            ],
+            "properties": {
+              "blurIntensity": {
+                "type": "number",
+                "format": "double"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "blur"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Bookmark": {
+        "type": "object",
+        "required": [
+          "time"
+        ],
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CanvasSize": {
+        "type": "object",
+        "required": [
+          "width",
+          "height"
+        ],
+        "properties": {
+          "height": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CanvasSizeMode": {
+        "type": "string",
+        "enum": [
+          "preset",
+          "custom"
+        ]
+      },
+      "ComponentStatus": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ]
+      },
+      "CreateProjectRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Effect": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/BTreeMap"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "EffectElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "effectType"
+            ],
+            "properties": {
+              "effectType": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "ElementBase": {
+        "type": "object",
+        "description": "Fields every element has (`BaseTimelineElement` in the editor).",
+        "required": [
+          "id",
+          "name",
+          "duration",
+          "startTime",
+          "trimStart",
+          "trimEnd"
+        ],
+        "properties": {
+          "animations": {
+            "description": "Keyframe animations, keyed by property path. Opaque to the server."
+          },
+          "duration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/BTreeMap"
+          },
+          "sourceDuration": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "startTime": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trimEnd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trimStart": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FrameRate": {
+        "type": "object",
+        "description": "Schema for [`time::FrameRate`].",
+        "required": [
+          "numerator",
+          "denominator"
+        ],
+        "properties": {
+          "denominator": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "numerator": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "GpuStatus": {
+        "type": "string",
+        "description": "GPU availability for server-side export and captions.",
+        "enum": [
+          "unknown",
+          "available",
+          "unavailable"
+        ]
+      },
+      "GraphicElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "definitionId"
+            ],
+            "properties": {
+              "definitionId": {
+                "type": "string"
+              },
+              "effects": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              },
+              "hidden": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "masks": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {}
+              }
+            }
+          }
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "database",
+          "queue",
+          "gpu"
+        ],
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/ComponentStatus"
+          },
+          "gpu": {
+            "$ref": "#/components/schemas/GpuStatus"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/QueueHealth"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          },
+          "version": {
+            "type": "string",
+            "description": "Server version (crate version)."
+          }
+        }
+      },
+      "HealthStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "degraded"
+        ]
+      },
+      "ImageElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "mediaId"
+            ],
+            "properties": {
+              "effects": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              },
+              "hidden": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "masks": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {}
+              },
+              "mediaId": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Error body returned by every endpoint.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable error code."
+          },
+          "currentVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The project's current version, for `version_conflict` errors."
+          },
+          "detail": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            },
+            "description": "Validation problems, for `unprocessable` errors."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "Always `about:blank`; use `code` to branch."
+          }
+        }
+      },
+      "ProjectDetail": {
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "document": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectDocument",
+                "description": "The latest saved document; `null` before the first save."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummary"
+          }
+        }
+      },
+      "ProjectDocument": {
+        "type": "object",
+        "description": "A saved editor project. Mirrors `SerializedProject` in the web editor.",
+        "required": [
+          "metadata",
+          "scenes",
+          "currentSceneId",
+          "settings",
+          "version"
+        ],
+        "properties": {
+          "currentSceneId": {
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ProjectMetadata"
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scene"
+            }
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProjectSettings"
+          },
+          "timelineViewState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimelineViewState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Editor document version (see `SUPPORTED_DOCUMENT_VERSION`).",
+            "minimum": 0
+          }
+        }
+      },
+      "ProjectId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "A project (one timeline document plus its revisions)."
+      },
+      "ProjectMetadata": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "duration",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 timestamp, kept as written by the editor."
+          },
+          "duration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO-8601 timestamp, kept as written by the editor."
+          }
+        }
+      },
+      "ProjectSettings": {
+        "type": "object",
+        "required": [
+          "fps",
+          "canvasSize",
+          "background"
+        ],
+        "properties": {
+          "background": {
+            "$ref": "#/components/schemas/Background"
+          },
+          "canvasSize": {
+            "$ref": "#/components/schemas/CanvasSize"
+          },
+          "canvasSizeMode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanvasSizeMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fps": {
+            "$ref": "#/components/schemas/FrameRate"
+          },
+          "lastCustomCanvasSize": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanvasSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "originalCanvasSize": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanvasSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ProjectSummary": {
+        "type": "object",
+        "description": "A project as shown in lists. Fields derived from the document are `null`\nuntil the first save.",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "canvasSize": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanvasSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationTicks": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Timeline duration in ticks (120 000 per second)."
+          },
+          "fps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrameRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Optimistic-lock version; `0` means no document saved yet."
+          }
+        }
+      },
+      "QueueHealth": {
+        "type": "object",
+        "properties": {
+          "depth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Jobs waiting to run; `null` when the database is down."
+          }
+        }
+      },
+      "RetimeConfig": {
+        "type": "object",
+        "required": [
+          "rate"
+        ],
+        "properties": {
+          "maintainPitch": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SaveDocumentRequest": {
+        "type": "object",
+        "required": [
+          "baseVersion",
+          "document"
+        ],
+        "properties": {
+          "baseVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version this document was based on (from the last load or save)."
+          },
+          "document": {
+            "$ref": "#/components/schemas/ProjectDocument"
+          }
+        }
+      },
+      "SaveDocumentResponse": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The new version; send it as `baseVersion` on the next save."
+          }
+        }
+      },
+      "Scene": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "isMain",
+          "tracks",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "bookmarks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bookmark"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isMain": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tracks": {
+            "$ref": "#/components/schemas/SceneTracks"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "SceneTracks": {
+        "type": "object",
+        "required": [
+          "overlay",
+          "main",
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          },
+          "main": {
+            "$ref": "#/components/schemas/Track"
+          },
+          "overlay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          }
+        }
+      },
+      "StickerElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "stickerId"
+            ],
+            "properties": {
+              "effects": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              },
+              "hidden": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "intrinsicHeight": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "intrinsicWidth": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "stickerId": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "TextElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "effects": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              },
+              "hidden": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "TimelineElement": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VideoElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "video"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "image"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TextElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StickerElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "sticker"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GraphicElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "graphic"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EffectElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "effect"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AudioElement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "audio"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "One clip on a track, discriminated by `type`."
+      },
+      "TimelineViewState": {
+        "type": "object",
+        "required": [
+          "zoomLevel",
+          "scrollLeft",
+          "playheadTime"
+        ],
+        "properties": {
+          "playheadTime": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scrollLeft": {
+            "type": "number",
+            "format": "double"
+          },
+          "zoomLevel": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "Track": {
+        "type": "object",
+        "description": "A timeline track.\n\nThe editor models tracks as a TypeScript union keyed by `type`; here it is\none struct plus [`TrackType`], and [`ProjectDocument::validate`] enforces\nwhich element types each track type may hold.",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "elements"
+        ],
+        "properties": {
+          "elements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineElement"
+            }
+          },
+          "hidden": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Present on visual tracks (everything except audio)."
+          },
+          "id": {
+            "type": "string"
+          },
+          "muted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Present on video and audio tracks."
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TrackType"
+          }
+        }
+      },
+      "TrackType": {
+        "type": "string",
+        "enum": [
+          "video",
+          "text",
+          "audio",
+          "graphic",
+          "effect"
+        ]
+      },
+      "ValidationIssue": {
+        "type": "object",
+        "description": "One problem found in a document, with a JSON-pointer-like path.",
+        "required": [
+          "path",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "VideoElement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ElementBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "mediaId"
+            ],
+            "properties": {
+              "effects": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              },
+              "hidden": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "isSourceAudioEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "masks": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {},
+                "description": "Masks (shape and freeform). Opaque to the server."
+              },
+              "mediaId": {
+                "type": "string"
+              },
+              "retime": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RetimeConfig"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "server",
+      "description": "Server status"
+    },
+    {
+      "name": "projects",
+      "description": "Projects and their timeline documents"
+    }
+  ]
+}
