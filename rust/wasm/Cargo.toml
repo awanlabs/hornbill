@@ -3,6 +3,7 @@ name = "hornbill-wasm"
 version = "0.2.10"
 edition.workspace = true
 license.workspace = true
+publish.workspace = true
 repository.workspace = true
 description = "Shared video editor logic compiled to WebAssembly"
 

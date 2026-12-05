@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "The Hornbill project document (timeline) model. Single source for server, workers and generated SDKs."
 edition.workspace = true
 license.workspace = true
+publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 

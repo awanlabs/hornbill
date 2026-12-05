@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Hornbill HTTP API (axum). Source of the OpenAPI spec."
 edition.workspace = true
 license.workspace = true
+publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 default-run = "hornbill-server"

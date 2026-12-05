@@ -16,6 +16,9 @@ edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/awanlabs/hornbill"
 rust-version = "1.88"
+# Nothing here is published to crates.io (also stops cargo-deny treating
+# path dependencies as wildcards).
+publish = false
 
 [workspace.dependencies]
 # Internal: backend crates
