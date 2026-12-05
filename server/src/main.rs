@@ -35,11 +35,21 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
-    let state = AppState {
-        db,
-        storage: LocalFs::new(&config.storage_root),
-        auth,
-    };
+    let state = AppState::new(db, LocalFs::new(&config.storage_root), auth)
+        .with_max_upload_bytes(config.max_upload_bytes);
+
+    // Discard resumable uploads that were abandoned.
+    let sweeper_state = state.clone();
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(600));
+        loop {
+            ticker.tick().await;
+            if let Err(err) = hornbill_server::routes::uploads::sweep_expired(&sweeper_state).await
+            {
+                warn!(status = %err.status(), "sweeping expired uploads failed");
+            }
+        }
+    });
 
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

@@ -22,6 +22,7 @@ pub mod error;
 pub mod extract;
 pub mod routes;
 pub mod state;
+pub mod upload_registry;
 
 pub use state::{AppState, Auth};
 
@@ -35,6 +36,8 @@ pub use state::{AppState, Auth};
     tags(
         (name = "server", description = "Server status"),
         (name = "projects", description = "Projects and their timeline documents"),
+        (name = "uploads", description = "Resumable uploads (tus 1.0.0)"),
+        (name = "assets", description = "Uploaded media"),
     )
 )]
 struct ApiDoc;
@@ -44,7 +47,9 @@ fn api_router() -> OpenApiRouter<AppState> {
         "/api",
         OpenApiRouter::new()
             .merge(routes::health::router())
-            .merge(routes::projects::router()),
+            .merge(routes::projects::router())
+            .merge(routes::uploads::router())
+            .merge(routes::assets::router()),
     )
 }
 

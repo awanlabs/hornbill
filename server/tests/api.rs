@@ -17,11 +17,11 @@ const FIXTURE: &str =
 
 async fn dev_app(pool: PgPool) -> Router {
     let user = hornbill_db::users::upsert_dev_user(&pool).await.unwrap();
-    app(AppState {
-        db: pool,
-        storage: LocalFs::new(std::env::temp_dir()),
-        auth: Auth::Dev(user),
-    })
+    app(AppState::new(
+        pool,
+        LocalFs::new(std::env::temp_dir()),
+        Auth::Dev(user),
+    ))
 }
 
 async fn send(
@@ -84,11 +84,11 @@ async fn health_reports_database_and_queue(pool: PgPool) {
 
 #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
 async fn projects_require_auth_when_disabled(pool: PgPool) {
-    let app = app(AppState {
-        db: pool,
-        storage: LocalFs::new(std::env::temp_dir()),
-        auth: Auth::Disabled,
-    });
+    let app = app(AppState::new(
+        pool,
+        LocalFs::new(std::env::temp_dir()),
+        Auth::Disabled,
+    ));
     let (status, content_type, body) = send(&app, "GET", "/api/projects", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(content_type.as_deref(), Some("application/problem+json"));

@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use sqlx::postgres::{PgPool, PgPoolOptions};
 
+pub mod assets;
 pub mod projects;
+pub mod uploads;
 pub mod users;
 
 pub use sqlx::PgPool as Pool;

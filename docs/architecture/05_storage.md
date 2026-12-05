@@ -10,6 +10,7 @@ a config change rather than a data migration. This is the same model as Immich's
 
 ```text
 <root>/
+  uploads/{upload_id}                                 resumable uploads in progress (staged)
   library/{owner}/{checksum[0:2]}/{checksum}.{ext}   originals, content-addressed (sha256)
   derived/{asset}/proxy-720.mp4                       proxies, thumbnails, waveforms (planned)
   exports/{project}/{revision}-{preset}.mp4           renders (planned)
@@ -27,16 +28,27 @@ a config change rather than a data migration. This is the same model as Immich's
 | `RelPath` | Validated relative path: no leading `/`, no `.`/`..`, no `\`, no empty segments. The only path type that goes in the database. |
 | `Checksum` | 64 lowercase hex characters |
 | `content_path(owner, checksum, ext)` | Builds the library path above |
-| `trait Storage` | `write` (atomic: temp file, then rename), `read`, `exists`, `delete` (idempotent) |
+| `trait Storage` | `write` (atomic: temp file, then rename), `read`, `exists`, `delete` (idempotent), `ingest` (move a finished local file into place) |
+| `staging_path(id)`, `extension_for(filename, mime)` | Upload staging location; safe file extension for the library path |
 | `LocalFs` | Filesystem implementation; `absolute(path)` for tools that need a real file (ffmpeg) |
+
+## Uploads
+
+Resumable uploads (tus, [ADR-008](../decisions/ADR-008-tus-uploads.md)) stage
+bytes at `uploads/{id}` under the root, so finishing an upload is a rename on
+the same filesystem. On completion the server:
+
+1. takes the sha256 (computed while chunks arrived)
+2. reuses the owner's existing asset if the checksum matches, deleting the
+   staged copy
+3. otherwise moves the file to `content_path(owner, sha, ext)`, then inserts the
+   asset (`processing`) and enqueues `media.probe` in one transaction
 
 ## Later
 
 - **S3.** An `ObjectStore` implementation of `Storage` (likely the `object_store`
   crate, Apache-2.0). Workers that need local files download to a scratch
   directory.
-- **Resumable uploads.** tus endpoints write chunks to a staging area. On
-  completion: hash, `content_path`, move into place, insert the asset row and
-  enqueue `media.probe` in one transaction.
+- **Presigned direct uploads** to object storage, once an S3 backend exists.
 - **Large uploads** should not go through the Cloudflare tunnel; prefer
   Tailscale or direct LAN access.

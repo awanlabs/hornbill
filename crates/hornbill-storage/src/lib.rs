@@ -122,6 +122,45 @@ pub fn content_path(
     RelPath::new(format!("library/{owner}/{}/{hex}.{extension}", &hex[..2]))
 }
 
+/// File extension for an upload: from the filename if it looks sane,
+/// otherwise from the MIME type, otherwise `bin`. Always lowercase
+/// alphanumeric, so it is valid for [`content_path`].
+#[must_use]
+pub fn extension_for(filename: &str, mime: &str) -> String {
+    let valid = |ext: &str| {
+        !ext.is_empty() && ext.len() <= 10 && ext.bytes().all(|b| b.is_ascii_alphanumeric())
+    };
+    if let Some((_, ext)) = filename.rsplit_once('.') {
+        let ext = ext.to_ascii_lowercase();
+        if valid(&ext) {
+            return ext;
+        }
+    }
+    let from_mime = match mime.to_ascii_lowercase().as_str() {
+        "video/mp4" => "mp4",
+        "video/quicktime" => "mov",
+        "video/webm" => "webm",
+        "video/x-matroska" => "mkv",
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/webp" => "webp",
+        "image/gif" => "gif",
+        "image/heic" => "heic",
+        "audio/mpeg" => "mp3",
+        "audio/mp4" | "audio/x-m4a" => "m4a",
+        "audio/wav" | "audio/x-wav" => "wav",
+        "audio/ogg" => "ogg",
+        _ => "bin",
+    };
+    from_mime.to_owned()
+}
+
+/// Where a resumable upload's bytes are staged until it completes. Under the
+/// storage root, so finishing it is a rename on the same filesystem.
+pub fn staging_path(upload_id: impl fmt::Display) -> Result<RelPath, StorageError> {
+    RelPath::new(format!("uploads/{upload_id}"))
+}
+
 /// Byte storage keyed by [`RelPath`].
 pub trait Storage: Send + Sync {
     /// Write `bytes` atomically (readers never see a partial file).
@@ -134,6 +173,13 @@ pub trait Storage: Send + Sync {
     fn exists(&self, path: &RelPath) -> impl Future<Output = Result<bool, StorageError>> + Send;
     /// Delete; deleting a missing file is not an error.
     fn delete(&self, path: &RelPath) -> impl Future<Output = Result<(), StorageError>> + Send;
+    /// Move a fully written local file (e.g. a finished upload) to `dest`.
+    /// The source is gone afterwards. Overwrites `dest` if it exists.
+    fn ingest(
+        &self,
+        source: &Path,
+        dest: &RelPath,
+    ) -> impl Future<Output = Result<(), StorageError>> + Send;
 }
 
 /// [`Storage`] on a local directory (a Kubernetes PVC in production).
@@ -197,6 +243,26 @@ impl Storage for LocalFs {
             .map_err(Self::io(path))
     }
 
+    async fn ingest(&self, source: &Path, dest: &RelPath) -> Result<(), StorageError> {
+        let target = self.absolute(dest);
+        if let Some(parent) = target.parent() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(Self::io(dest))?;
+        }
+        // Same filesystem (the normal case: staging lives under the root):
+        // an atomic rename. Otherwise copy, then remove the source.
+        if tokio::fs::rename(source, &target).await.is_err() {
+            tokio::fs::copy(source, &target)
+                .await
+                .map_err(Self::io(dest))?;
+            tokio::fs::remove_file(source)
+                .await
+                .map_err(Self::io(dest))?;
+        }
+        Ok(())
+    }
+
     async fn delete(&self, path: &RelPath) -> Result<(), StorageError> {
         match tokio::fs::remove_file(self.absolute(path)).await {
             Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(Self::io(path)(err)),
@@ -246,6 +312,31 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn extensions_come_from_filename_then_mime() {
+        assert_eq!(extension_for("Beach Trip.MOV", "video/quicktime"), "mov");
+        assert_eq!(extension_for("no-extension", "video/mp4"), "mp4");
+        assert_eq!(extension_for("weird.ex/t", "image/png"), "png");
+        assert_eq!(extension_for("archive", "application/zip"), "bin");
+        assert_eq!(staging_path("abc").unwrap().as_str(), "uploads/abc");
+    }
+
+    #[tokio::test]
+    async fn ingest_moves_a_staged_file_into_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let fs = LocalFs::new(dir.path());
+        let staged = fs.absolute(&staging_path("u1").unwrap());
+        tokio::fs::create_dir_all(staged.parent().unwrap())
+            .await
+            .unwrap();
+        tokio::fs::write(&staged, b"video bytes").await.unwrap();
+
+        let dest = RelPath::new("library/u/ab/abc.mp4").unwrap();
+        fs.ingest(&staged, &dest).await.unwrap();
+        assert_eq!(fs.read(&dest).await.unwrap(), b"video bytes");
+        assert!(!staged.exists(), "source removed");
     }
 
     #[tokio::test]

@@ -5,19 +5,25 @@ runs migrations on startup (`hornbill_db::migrate`), as Immich does.
 
 ## Schema
 
-Migration `0001_init.sql` creates the solid tables. The rest arrive in their
-roadmap step, each in its own versioned migration.
+Migrations so far:
+- `0001_init.sql`: users, projects, revisions, jobs
+- `0002_project_thumbnail.sql`
+- `0003_assets.sql`: assets, asset_files, uploads
+
+The remaining tables arrive in their roadmap step.
 
 ```mermaid
 erDiagram
     users ||--o{ projects : owns
     users ||--o{ project_revisions : authors
     projects ||--o{ project_revisions : has
-    users ||--o{ assets : "owns (later)"
-    assets ||--o{ asset_files : "derivatives (later)"
+    users ||--o{ assets : owns
+    users ||--o{ uploads : starts
+    uploads |o--o| assets : becomes
+    assets ||--o{ asset_files : derivatives
     assets ||--o{ captions : "later"
     projects ||--o{ exports : "later"
-    assets |o--o{ projects : "cover (later)"
+    assets |o--o{ projects : cover
     users ||--o{ api_keys : "later"
 
     users {
@@ -69,19 +75,38 @@ erDiagram
     assets {
         uuid id PK
         uuid owner_id FK
-        text checksum "UK(owner_id, checksum)"
+        text checksum "sha256; UNIQUE(owner_id, checksum)"
         text original_path "relative"
+        text original_filename
         text mime
-        bigint duration_ms
+        asset_kind kind "video|image|audio"
+        bigint size_bytes
+        asset_status status "processing|ready|failed"
+        text error
+        bigint duration_ms "from probe"
         int width
         int height
+        int fps_num
+        int fps_den
         text codec
-        bigint size_bytes
+        bool has_audio
     }
     asset_files {
         uuid asset_id PK,FK
         text kind PK "proxy|thumbnail|waveform|filmstrip"
         text path "relative"
+        text mime
+        bigint size_bytes
+    }
+    uploads {
+        uuid id PK
+        uuid owner_id FK
+        bigint length
+        bigint received_bytes
+        text filename
+        text mime
+        uuid asset_id FK "set when finished"
+        timestamptz expires_at
     }
     captions {
         uuid id PK

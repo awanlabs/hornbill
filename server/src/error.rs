@@ -77,6 +77,38 @@ impl ApiError {
         }
     }
 
+    /// The client must send a header it omitted (e.g. `Tus-Resumable`).
+    pub fn precondition_failed(detail: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::PRECONDITION_FAILED,
+            "precondition_failed",
+            detail,
+        )
+    }
+
+    pub fn unsupported_media_type(detail: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "unsupported_media_type",
+            detail,
+        )
+    }
+
+    pub fn payload_too_large(detail: impl Into<String>) -> Self {
+        Self::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", detail)
+    }
+
+    /// A resumable upload PATCH was sent at the wrong offset.
+    pub fn offset_mismatch(current_offset: i64) -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "offset_mismatch",
+            format!(
+                "Upload-Offset does not match the server ({current_offset}); resume from there"
+            ),
+        )
+    }
+
     /// The resource already exists (e.g. a client-chosen id is taken).
     pub fn already_exists(detail: impl Into<String>) -> Self {
         Self::new(StatusCode::CONFLICT, "already_exists", detail)

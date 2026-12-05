@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM assets WHERE id = $1 AND owner_id = $2 RETURNING original_path",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "original_path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "original_path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ac2d71b67c7c832832921531306f6c7df5c321a250941ffdf39a41e9f36ec497"
+}
