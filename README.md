@@ -24,7 +24,7 @@ Thanks to [Vercel](https://vercel.com?utm_source=github-opencut&utm_campaign=oss
 
 ## Project Structure
 
-- `apps/web/`: Next.js web application
+- `web/`: Next.js web application
 - `apps/desktop/`: Native desktop app built with GPUI (in progress)
 - `rust/`: Platform-agnostic core: GPU compositor, effects, masks, and WASM bindings. We're actively migrating business logic here from TypeScript.
 - `docs/`: Architecture and subsystem documentation
@@ -46,10 +46,10 @@ Thanks to [Vercel](https://vercel.com?utm_source=github-opencut&utm_campaign=oss
 
    ```bash
    # Unix/Linux/Mac
-   cp apps/web/.env.example apps/web/.env.local
+   cp web/.env.example web/.env.local
 
    # Windows PowerShell
-   Copy-Item apps/web/.env.example apps/web/.env.local
+   Copy-Item web/.env.example web/.env.local
    ```
 
 3. Start the database and Redis:
@@ -105,10 +105,10 @@ cargo install cargo-watch
    bun link
    ```
 
-3. Link `apps/web` to the local package:
+3. Link `web` to the local package:
 
    ```bash
-   cd apps/web
+   cd web
    bun link opencut-wasm
    ```
 
@@ -118,10 +118,10 @@ cargo install cargo-watch
    bun dev:wasm
    ```
 
-To switch `apps/web` back to the published package, run:
+To switch `web` back to the published package, run:
 
 ```bash
-cd apps/web
+cd web
 bun add opencut-wasm
 ```
 

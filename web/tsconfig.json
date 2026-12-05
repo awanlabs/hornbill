@@ -27,7 +27,7 @@
 	"include": [
 		"**/*.ts",
 		"**/*.tsx",
-		"apps/web/.next/types/**/*.ts",
+		"web/.next/types/**/*.ts",
 		"next-env.d.ts",
 		".next/types/**/*.ts",
 		"src/types/**/*.d.ts",

@@ -28,7 +28,7 @@ Thank you for your interest in contributing to OpenCut! This document provides g
 
 1. Fork the repository
 2. Clone your fork locally
-3. Navigate to the web app directory: `cd apps/web`
+3. Navigate to the web app directory: `cd web`
 4. Copy `.env.example` to `.env.local`:
 
    ```bash
@@ -47,7 +47,7 @@ Thank you for your interest in contributing to OpenCut! This document provides g
 
 > **Note:** Web development uses the published `opencut-wasm` package by default, so a fresh clone does not need a local WASM build.
 >
-> If you are editing `rust/wasm`, run `bun run build:wasm`, then `cd rust/wasm/pkg && bun link`, then `cd ../../../apps/web && bun link opencut-wasm`.
+> If you are editing `rust/wasm`, run `bun run build:wasm`, then `cd rust/wasm/pkg && bun link`, then `cd ../../../web && bun link opencut-wasm`.
 
 ### Desktop setup
 
@@ -90,7 +90,7 @@ If you're unsure whether your idea falls into the preview category, feel free to
 2. Navigate to the web app directory:
 
    ```bash
-   cd apps/web
+   cd web
    ```
 
 3. Copy `.env.example` to `.env.local`:
@@ -168,7 +168,7 @@ Working on `apps/desktop`? See [`apps/desktop/README.md`](../apps/desktop/README
 2. Make your changes
 3. Run the relevant checks for the area you touched:
 
-   - Web changes: from `apps/web`, run `bun run lint` and `bun run format`
+   - Web changes: from `web`, run `bun run lint` and `bun run format`
    - Desktop changes: run `./apps/desktop/script/setup` if your environment isn't set up yet
 
 4. Commit your changes with a descriptive message
@@ -177,8 +177,8 @@ Working on `apps/desktop`? See [`apps/desktop/README.md`](../apps/desktop/README
 ## Code Style
 
 - We use ESLint for linting and Prettier for formatting
-- Run `bun run format` from the `apps/web` directory to format code
-- Run `bun run lint` from the `apps/web` directory to check for linting issues
+- Run `bun run format` from the `web` directory to format code
+- Run `bun run lint` from the `web` directory to check for linting issues
 - Follow the existing code patterns
 
 ## Pull Request Process

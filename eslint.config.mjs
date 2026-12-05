@@ -8,7 +8,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import preferObjectParams from "./eslint/rules/prefer-object-params.mjs";
 
-const webFiles = ["apps/web/src/**/*.{ts,tsx}"];
+const webFiles = ["web/src/**/*.{ts,tsx}"];
 
 const opencutEslintPlugin = {
 	meta: {

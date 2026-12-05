@@ -25,7 +25,7 @@ Functions are implemented in Rust under [`rust/crates/`](../crates/). This packa
 
 ## Local development
 
-The web app depends on the published `opencut-wasm` package by default. If you are editing the WASM source in this repo and want `apps/web` to use your local build instead:
+The web app depends on the published `opencut-wasm` package by default. If you are editing the WASM source in this repo and want `web` to use your local build instead:
 
 ```bash
 # From the repo root
@@ -34,7 +34,7 @@ bun run build:wasm
 cd rust/wasm/pkg
 bun link
 
-cd ../../../apps/web
+cd ../../../web
 bun link opencut-wasm
 ```
 
