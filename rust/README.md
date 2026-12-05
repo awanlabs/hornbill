@@ -1,6 +1,6 @@
 # rust/
 
-Shared Rust crates that power OpenCut across platforms (web via WASM, desktop natively).
+Shared Rust crates that power Hornbill: the web editor via WASM, and (later) the native render worker.
 
 ## Adding a new crate
 
@@ -26,7 +26,7 @@ Without the `wasm` feature, the macro is a no-op. With `--features wasm`, it exp
 pub fn round_to_frame(time: f64, fps: f64) -> f64 { ... }
 ```
 
-Desktop uses the crates directly as Cargo dependencies.
+Native consumers (e.g. `workers/render`) use the crates directly as Cargo dependencies.
 
 ## Testing
 

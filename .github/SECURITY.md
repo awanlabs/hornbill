@@ -2,27 +2,22 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.x.x   | :white_check_mark: |
+Hornbill is pre-1.0. Only the latest commit on `main` receives security fixes.
 
 ## Reporting a Vulnerability
 
-We take security vulnerabilities seriously. If you discover a security vulnerability within OpenCut, please send an email to security@opencut.app. All security vulnerabilities will be promptly addressed.
+Please **do not** open a public GitHub issue for security problems.
 
-Please do not report security vulnerabilities through public GitHub issues.
+Report vulnerabilities privately through GitHub's
+[private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
+("Report a vulnerability" under the repository's **Security** tab).
 
-### What to include in your report
+### What to include
 
-- Description of the vulnerability
+- Description of the vulnerability and its impact
 - Steps to reproduce
-- Potential impact
-- Any suggested fixes
+- Affected component (`server`, `workers/*`, `web`, deployment manifests)
+- Any suggested fix
 
-### Response timeline
-
-- We will acknowledge receipt within 48 hours
-- We will provide a detailed response within 5 business days
-- We will keep you updated on our progress
-
-Thank you for helping keep OpenCut secure!
+We aim to acknowledge reports within a few days. Hornbill is maintained by a
+small team, so please allow reasonable time for a fix before disclosure.

@@ -1,13 +1,11 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/site/brand";
 
+// Hornbill is self-hosted; instances should not be indexed by default.
 export default function robots(): MetadataRoute.Robots {
 	return {
 		rules: {
 			userAgent: "*",
-			allow: "/",
-			disallow: ["/_next/", "/projects/", "/editor/"],
+			disallow: "/",
 		},
-		sitemap: `${SITE_URL}/sitemap.xml`,
 	};
 }

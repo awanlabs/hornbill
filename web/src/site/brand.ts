@@ -1,13 +1,14 @@
-export const SITE_URL = "https://opencut.app";
+export const SITE_URL =
+	process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const SITE_INFO = {
-	title: "OpenCut",
+	title: "Hornbill",
 	description:
-		"A simple but powerful video editor that gets the job done. In your browser.",
+		"A friendly, self-hosted video editor. Upload clips, trim, caption, export.",
 	url: SITE_URL,
-	openGraphImage: "/open-graph/default.jpg",
-	twitterImage: "/open-graph/default.jpg",
+	openGraphImage: "/open-graph/default.png",
+	twitterImage: "/open-graph/default.png",
 	favicon: "/favicon.ico",
 };
 
-export const DEFAULT_LOGO_URL = "/logos/opencut/svg/logo.svg";
+export const DEFAULT_LOGO_URL = "/logos/hornbill/logo-512.png";

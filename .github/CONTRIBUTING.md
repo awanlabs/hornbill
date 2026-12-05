@@ -1,4 +1,4 @@
-# Contributing to OpenCut
+# Contributing to Hornbill
 
 ⚠️ We are currently NOT accepting feature PRs while we build out the core editor.
 
@@ -10,7 +10,7 @@ If you want to contribute:
 
 Critical bug fixes may be accepted on a case-by-case basis.
 
-Thank you for your interest in contributing to OpenCut! This document provides guidelines and instructions for contributing.
+Thank you for your interest in contributing to Hornbill! This document provides guidelines and instructions for contributing.
 
 ## Getting Started
 
@@ -20,7 +20,7 @@ Thank you for your interest in contributing to OpenCut! This document provides g
 - [Bun](https://bun.sh/docs/installation)
   (for `npm` alternative)
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
-- Rust toolchain (only needed for `apps/desktop`)
+- Rust toolchain (for `rust/`, `server/` and `workers/`)
 
 > **Note:** Docker is optional, but it's essential for running the local database and Redis services. If you're planning to contribute to frontend features, you can skip the Docker setup. If you have followed the steps below in [Setup](#setup), you're all set to go!
 
@@ -49,10 +49,6 @@ Thank you for your interest in contributing to OpenCut! This document provides g
 >
 > If you are editing `rust/wasm`, run `bun run build:wasm`, then `cd rust/wasm/pkg && bun link`, then `cd ../../../web && bun link opencut-wasm`.
 
-### Desktop setup
-
-Only needed if you're working on `apps/desktop`. See [`apps/desktop/README.md`](../apps/desktop/README.md) — it's a two-step process: Rust toolchain first via `script/setup-rust`, then desktop native dependencies via `apps/desktop/script/setup`.
-
 ## What to Focus On
 
 **🎯 Good Areas to Contribute:**
@@ -74,7 +70,7 @@ Only needed if you're working on `apps/desktop`. See [`apps/desktop/README.md`](
 
 The current HTML-based preview is essentially a prototype - the binary approach will be the "real deal." To avoid wasted effort, please focus on other areas of the application until this refactor is complete.
 
-If you're unsure whether your idea falls into the preview category, feel free to ask us [directly in discord](https://discord.gg/zmR9N35cjK) or create a GitHub issue!
+If you're unsure whether your idea falls into the preview category, feel free to open a GitHub issue and ask!
 
 ## Development Setup
 
@@ -112,7 +108,7 @@ If you're unsure whether your idea falls into the preview category, feel free to
 
    ```bash
    # Database (matches docker-compose.yaml)
-   DATABASE_URL="postgresql://opencut:opencut@localhost:5432/opencut"
+   DATABASE_URL="postgresql://hornbill:hornbill@localhost:5432/hornbill"
 
    # Generate a secure secret for Better Auth
    BETTER_AUTH_SECRET="your-generated-secret-here"
@@ -144,10 +140,6 @@ If you're unsure whether your idea falls into the preview category, feel free to
 5. Run database migrations: `bun run db:migrate`
 6. Start the development server: `bun run dev`
 
-### Desktop
-
-Working on `apps/desktop`? See [`apps/desktop/README.md`](../apps/desktop/README.md) for setup. Web-only contributors can ignore this entirely.
-
 ## How to Contribute
 
 ### Reporting Bugs
@@ -169,7 +161,6 @@ Working on `apps/desktop`? See [`apps/desktop/README.md`](../apps/desktop/README
 3. Run the relevant checks for the area you touched:
 
    - Web changes: from `web`, run `bun run lint` and `bun run format`
-   - Desktop changes: run `./apps/desktop/script/setup` if your environment isn't set up yet
 
 4. Commit your changes with a descriptive message
 5. Push to your fork and create a pull request

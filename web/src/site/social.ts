@@ -1,5 +1,10 @@
+// TODO(repo-url): confirm the canonical GitHub org before the first release.
 export const SOCIAL_LINKS = {
-	x: "https://x.com/opencutapp",
-	github: "https://github.com/OpenCut-app/OpenCut",
-	discord: "https://discord.com/invite/Mu3acKZvCp",
+	github: "https://github.com/awanlabs/hornbill",
+};
+
+export const UPSTREAM_CREDIT = {
+	name: "OpenCut",
+	url: "https://github.com/opencut-app/opencut-classic",
+	license: "MIT",
 };

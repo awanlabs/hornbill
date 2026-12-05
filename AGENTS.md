@@ -2,22 +2,22 @@
 
 ## Architecture
 
-An ongoing migration is moving all business logic into `rust/`. Each app under `apps/` is a UI shell — it owns rendering, interaction, and platform-specific concerns, but never owns logic. The UI framework for any given app is a replaceable detail.
+Hornbill is a monorepo. The server is the source of truth; every client is a thin client of one API (see `docs/architecture/`).
 
 ### `rust/`
 
-The single source of truth for all non-UI code. Everything platform-agnostic belongs here: no components, no hooks, no framework imports.
+Compositor, effects, masks and time crates (inherited from OpenCut) plus WASM bindings. Platform-agnostic: no components, no hooks, no framework imports. The web editor consumes it via WASM; the render worker will consume it natively.
 
-### `apps/`
+### `server/`, `workers/`, `crates/`
 
-Each app is a frontend that calls into Rust. Logic is never duplicated between apps — only UI is, because each platform may use an entirely different framework and language to build it.
+Backend in Rust (axum + sqlx). `crates/` holds code shared by the API and the workers (domain types, timeline model, database, job queue, storage). Logic shared between API and workers lives in `crates/`, never duplicated.
 
-- `web/` — Next.js
-- `desktop/` — GPUI
+### `web/`
+
+Next.js editor UI. It calls into Rust (WASM) for editor logic and into the server through the generated `@hornbill/sdk`.
 
 ## Web
 
 ### React
 
 - Read components before using them. They may already apply classes, which affects what you need to pass and how to override them.
-
