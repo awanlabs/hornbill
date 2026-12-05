@@ -1,44 +1,34 @@
-# opencut-wasm
+# hornbill-wasm
 
-Shared video editor logic compiled to WebAssembly. Used by the [OpenCut](https://github.com/opencut/opencut) web app.
-
-## Install
-
-```bash
-npm install opencut-wasm
-```
+Shared video editor logic compiled to WebAssembly. Consumed by the Hornbill web
+editor (`web/`) as the `hornbill-wasm` workspace package.
 
 ## Usage
 
 ```ts
-import { formatTimecode, mediaTimeFromSeconds } from "opencut-wasm";
-
-const ticks = mediaTimeFromSeconds(1.5);
-const label = formatTimecode({ ticks });
+import { formatTimecode, mediaTimeFromSeconds } from "hornbill-wasm";
 ```
 
-All exports are documented in the [TypeScript definitions](./opencut_wasm.d.ts).
+All exports are documented in the generated TypeScript definitions
+(`pkg/hornbill_wasm.d.ts`).
 
 ## Source
 
-Functions are implemented in Rust under [`rust/crates/`](../crates/). This package is the compiled WebAssembly output — do not edit it directly.
+Functions are implemented in Rust under [`rust/crates/`](../crates/). `pkg/` is
+build output (git-ignored); do not edit it.
 
-## Local development
+## Building
 
-The web app depends on the published `opencut-wasm` package by default. If you are editing the WASM source in this repo and want `web` to use your local build instead:
+`web` depends on `hornbill-wasm` via `workspace:*`, which resolves to
+`rust/wasm/pkg`. Build it before `bun install`:
 
 ```bash
 # From the repo root
-bun run build:wasm
-
-cd rust/wasm/pkg
-bun link
-
-cd ../../../web
-bun link opencut-wasm
+bun run build:wasm   # wasm-pack build rust/wasm --target bundler --out-dir pkg
+bun install
 ```
 
-While you work, rebuild on changes from the repo root:
+Rebuild on changes while you work:
 
 ```bash
 bun dev:wasm

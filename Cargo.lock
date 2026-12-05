@@ -69,14 +69,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bridge"
-version = "0.1.0"
-dependencies = [
- "quote",
- "syn",
-]
-
-[[package]]
 name = "bumpalo"
 version = "3.20.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -126,18 +118,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "compositor"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "effects",
- "gpu",
- "masks",
- "serde",
- "thiserror",
-]
-
-[[package]]
 name = "console_error_panic_hook"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -179,16 +159,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
 dependencies = [
  "litrs",
-]
-
-[[package]]
-name = "effects"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "gpu",
- "thiserror",
- "wgpu",
 ]
 
 [[package]]
@@ -279,17 +249,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpu"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "thiserror",
- "wasm-bindgen",
- "web-sys",
- "wgpu",
-]
-
-[[package]]
 name = "gpu-allocator"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -360,6 +319,87 @@ name = "hexf-parse"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df"
+
+[[package]]
+name = "hornbill-bridge"
+version = "0.1.0"
+dependencies = [
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "hornbill-compositor"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "hornbill-effects",
+ "hornbill-gpu",
+ "hornbill-masks",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "hornbill-effects"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "hornbill-gpu",
+ "thiserror",
+ "wgpu",
+]
+
+[[package]]
+name = "hornbill-gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "thiserror",
+ "wasm-bindgen",
+ "web-sys",
+ "wgpu",
+]
+
+[[package]]
+name = "hornbill-masks"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "hornbill-gpu",
+ "wgpu",
+]
+
+[[package]]
+name = "hornbill-time"
+version = "0.1.0"
+dependencies = [
+ "hornbill-bridge",
+ "num-traits",
+ "serde",
+ "tsify-next",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "hornbill-wasm"
+version = "0.2.10"
+dependencies = [
+ "console_error_panic_hook",
+ "hornbill-bridge",
+ "hornbill-compositor",
+ "hornbill-effects",
+ "hornbill-gpu",
+ "hornbill-masks",
+ "hornbill-time",
+ "js-sys",
+ "num-traits",
+ "serde",
+ "serde-wasm-bindgen",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
 
 [[package]]
 name = "indexmap"
@@ -476,15 +516,6 @@ name = "log"
 version = "0.4.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e5032e24019045c762d3c0f28f5b6b8bbf38563a65908389bf7978758920897"
-
-[[package]]
-name = "masks"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "gpu",
- "wgpu",
-]
 
 [[package]]
 name = "memchr"
@@ -604,26 +635,6 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
-name = "opencut-wasm"
-version = "0.2.10"
-dependencies = [
- "bridge",
- "compositor",
- "console_error_panic_hook",
- "effects",
- "gpu",
- "js-sys",
- "masks",
- "num-traits",
- "serde",
- "serde-wasm-bindgen",
- "time",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
 
 [[package]]
 name = "ordered-float"
@@ -910,17 +921,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "time"
-version = "0.1.0"
-dependencies = [
- "bridge",
- "num-traits",
- "serde",
- "tsify-next",
- "wasm-bindgen",
 ]
 
 [[package]]

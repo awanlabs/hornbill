@@ -1,7 +1,9 @@
 [package]
-name = "bridge"
+name = "hornbill-bridge"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [lib]
 path = "src/bridge.rs"

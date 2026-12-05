@@ -6,7 +6,7 @@ import {
 	renderFrame,
 	resizeCompositor,
 	uploadTexture,
-} from "opencut-wasm";
+} from "hornbill-wasm";
 import {
 	incrementCounter,
 	isRenderPerfEnabled,

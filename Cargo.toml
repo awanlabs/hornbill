@@ -1,10 +1,30 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = [
-    "rust/crates/time",
-    "rust/crates/bridge",
-    "rust/crates/effects",
-    "rust/crates/gpu",
-    "rust/crates/masks",
-    "rust/wasm", "rust/crates/compositor",
+    # Forked from OpenCut: compositor and editor logic (web via WASM, native later)
+    "rust/crates/*",
+    "rust/wasm",
 ]
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/awanlabs/hornbill"
+
+[workspace.dependencies]
+# Internal crates. Package names are prefixed with `hornbill-`; the dependency
+# keys keep the short names so `use gpu::...` etc. keep working.
+bridge = { package = "hornbill-bridge", path = "rust/crates/bridge", version = "0.1.0" }
+compositor = { package = "hornbill-compositor", path = "rust/crates/compositor", version = "0.1.0" }
+effects = { package = "hornbill-effects", path = "rust/crates/effects", version = "0.1.0" }
+gpu = { package = "hornbill-gpu", path = "rust/crates/gpu", version = "0.1.0" }
+masks = { package = "hornbill-masks", path = "rust/crates/masks", version = "0.1.0" }
+time = { package = "hornbill-time", path = "rust/crates/time", version = "0.1.0" }
+
+# External (pinned)
+bytemuck = { version = "1.25.0", features = ["derive"] }
+num-traits = "0.2.19"
+serde = { version = "1.0.228", features = ["derive"] }
+thiserror = "2.0.18"
+wasm-bindgen = "0.2.116"
+wgpu = "29.0.1"

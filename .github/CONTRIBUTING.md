@@ -45,9 +45,7 @@ Thank you for your interest in contributing to Hornbill! This document provides 
 5. Install dependencies: `bun install`
 6. Start the development server: `bun run dev`
 
-> **Note:** Web development uses the published `opencut-wasm` package by default, so a fresh clone does not need a local WASM build.
->
-> If you are editing `rust/wasm`, run `bun run build:wasm`, then `cd rust/wasm/pkg && bun link`, then `cd ../../../web && bun link opencut-wasm`.
+> **Note:** `web` uses the local WASM build (`rust/wasm/pkg`). Run `bun run build:wasm` from the repo root before `bun install`, and again after editing `rust/`. Requires Rust, the `wasm32-unknown-unknown` target and `wasm-pack`.
 
 ## What to Focus On
 

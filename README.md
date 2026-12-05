@@ -37,6 +37,7 @@ and Docker.
 ```bash
 cp web/.env.example web/.env.local
 docker compose -f deploy/docker-compose.yml up -d db redis serverless-redis-http
+bun run build:wasm   # builds rust/wasm -> hornbill-wasm package
 bun install
 bun dev:web
 ```

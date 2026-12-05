@@ -1,12 +1,14 @@
 [package]
-name = "compositor"
+name = "hornbill-compositor"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
-bytemuck = { version = "1.25.0", features = ["derive"] }
-effects = { version = "0.1.0", path = "../effects" }
-gpu = { version = "0.1.0", path = "../gpu" }
-masks = { version = "0.1.0", path = "../masks" }
-serde = { version = "1.0.228", features = ["derive"] }
-thiserror = "2.0.18"
+bytemuck = { workspace = true }
+effects = { workspace = true }
+gpu = { workspace = true }
+masks = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
