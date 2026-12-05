@@ -1,41 +1,38 @@
-//! Media worker job handlers.
+//! Media worker: turns an uploaded asset into something the editor can use.
 //!
-//! Handlers are stubs in this scaffold: they prove the queue round trip. The
-//! real implementations shell out to `ffprobe`/`ffmpeg` via `tokio::process`
-//! (no ffmpeg binding crates, which bring licensing and build friction).
+//! - `media.probe`: duration, size, frame rate, codecs; marks the asset ready
+//!   and queues the follow-ups for its kind
+//! - `media.thumbnail`: JPEG poster frame
+//! - `media.proxy`: ≤720p H.264 for smooth preview and scrubbing
+//! - `media.waveform`: peak data for drawing audio
+//!
+//! Tools run as child processes (`ffmpeg`, `ffprobe`), never linked (ADR-009).
+//! The pure parts (parsing, command building, peaks) are separate modules
+//! and unit-tested; `handlers` is the thin I/O shell around them.
 
-use hornbill_core::payloads::MediaProbe;
+pub mod commands;
+pub mod ffmpeg;
+pub mod handlers;
+pub mod probe;
+pub mod progress;
+pub mod waveform;
+
 use hornbill_db::Pool as PgPool;
-use hornbill_queue::{JobContext, JobError, JobHandler, Worker};
-use hornbill_storage::LocalFs;
-use tracing::info;
+use hornbill_queue::Worker;
 
-/// Reads container, codec, duration and dimensions of an uploaded asset.
-#[derive(Debug, Clone)]
-pub struct ProbeHandler {
-    pub storage: LocalFs,
-}
-
-impl JobHandler for ProbeHandler {
-    type Payload = MediaProbe;
-
-    async fn handle(&self, ctx: &JobContext, payload: MediaProbe) -> Result<(), JobError> {
-        info!(asset_id = %payload.asset_id, root = %self.storage.root().display(), "probing asset (stub)");
-        ctx.progress(0.5).await;
-        // TODO(roadmap: media worker): run ffprobe on the original, store the
-        // metadata on the asset row, then enqueue proxy and thumbnail jobs.
-        let found = hornbill_db::assets::mark_ready(ctx.pool(), payload.asset_id)
-            .await
-            .map_err(JobError::retryable)?;
-        if !found {
-            // Deleted before it was processed: nothing to do.
-            info!(asset_id = %payload.asset_id, "asset no longer exists");
-        }
-        Ok(())
-    }
-}
+pub use handlers::{Media, ProbeHandler, ProxyHandler, ThumbnailHandler, WaveformHandler};
 
 /// A worker with every media handler registered.
-pub fn worker(pool: PgPool, worker_id: impl Into<std::sync::Arc<str>>, storage: LocalFs) -> Worker {
-    Worker::new(pool, worker_id).register(ProbeHandler { storage })
+pub fn worker(pool: PgPool, worker_id: impl Into<std::sync::Arc<str>>, media: Media) -> Worker {
+    Worker::new(pool, worker_id)
+        .register(ProbeHandler {
+            media: media.clone(),
+        })
+        .register(ThumbnailHandler {
+            media: media.clone(),
+        })
+        .register(WaveformHandler {
+            media: media.clone(),
+        })
+        .register(ProxyHandler { media })
 }

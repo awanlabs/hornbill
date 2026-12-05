@@ -12,11 +12,11 @@ async fn main() -> anyhow::Result<()> {
     let pool = hornbill_db::connect(&config.database_url, 4)
         .await
         .context("connecting to Postgres")?;
-    let worker = hornbill_media::worker(
-        pool,
-        config.worker_id.clone(),
-        LocalFs::new(&config.storage_root),
-    );
+    let media = hornbill_media::Media {
+        storage: LocalFs::new(&config.storage_root),
+        tools: hornbill_media::ffmpeg::Tools::from_env(),
+    };
+    let worker = hornbill_media::worker(pool, config.worker_id.clone(), media);
 
     let shutdown = CancellationToken::new();
     let signal = shutdown.clone();

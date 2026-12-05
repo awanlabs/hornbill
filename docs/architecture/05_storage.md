@@ -12,7 +12,9 @@ a config change rather than a data migration. This is the same model as Immich's
 <root>/
   uploads/{upload_id}                                 resumable uploads in progress (staged)
   library/{owner}/{checksum[0:2]}/{checksum}.{ext}   originals, content-addressed (sha256)
-  derived/{asset}/proxy-720.mp4                       proxies, thumbnails, waveforms (planned)
+  derived/{asset}/proxy-720.mp4                       edit proxy (≤720p H.264, written by the media worker)
+  derived/{asset}/thumbnail.jpg                       poster frame (≤360 px tall)
+  derived/{asset}/waveform.json                       audio peaks (audiowaveform JSON)
   exports/{project}/{revision}-{preset}.mp4           renders (planned)
 ```
 

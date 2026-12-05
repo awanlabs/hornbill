@@ -61,6 +61,8 @@ pub enum JobKind {
     MediaProxy,
     #[serde(rename = "media.thumbnail")]
     MediaThumbnail,
+    #[serde(rename = "media.waveform")]
+    MediaWaveform,
     #[serde(rename = "ml.transcribe")]
     MlTranscribe,
     #[serde(rename = "render.export")]
@@ -68,10 +70,11 @@ pub enum JobKind {
 }
 
 impl JobKind {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::MediaProbe,
         Self::MediaProxy,
         Self::MediaThumbnail,
+        Self::MediaWaveform,
         Self::MlTranscribe,
         Self::RenderExport,
     ];
@@ -82,6 +85,7 @@ impl JobKind {
             Self::MediaProbe => "media.probe",
             Self::MediaProxy => "media.proxy",
             Self::MediaThumbnail => "media.thumbnail",
+            Self::MediaWaveform => "media.waveform",
             Self::MlTranscribe => "ml.transcribe",
             Self::RenderExport => "render.export",
         }
@@ -91,9 +95,23 @@ impl JobKind {
     #[must_use]
     pub const fn role(self) -> WorkerRole {
         match self {
-            Self::MediaProbe | Self::MediaProxy | Self::MediaThumbnail => WorkerRole::Media,
+            Self::MediaProbe | Self::MediaProxy | Self::MediaThumbnail | Self::MediaWaveform => {
+                WorkerRole::Media
+            }
             Self::MlTranscribe => WorkerRole::Ml,
             Self::RenderExport => WorkerRole::Render,
+        }
+    }
+
+    /// Queue priority (higher runs first). Quick jobs that make an asset
+    /// usable (probe, thumbnail) go ahead of long proxy transcodes.
+    #[must_use]
+    pub const fn default_priority(self) -> i32 {
+        match self {
+            Self::MediaProbe => 10,
+            Self::MediaThumbnail => 5,
+            Self::MediaWaveform => 3,
+            Self::MediaProxy | Self::MlTranscribe | Self::RenderExport => 0,
         }
     }
 
@@ -161,7 +179,8 @@ mod tests {
             [
                 JobKind::MediaProbe,
                 JobKind::MediaProxy,
-                JobKind::MediaThumbnail
+                JobKind::MediaThumbnail,
+                JobKind::MediaWaveform
             ]
         );
         assert_eq!(JobKind::for_role(WorkerRole::Server).count(), 0);
@@ -170,6 +189,16 @@ mod tests {
             .map(|role| JobKind::for_role(role).count())
             .sum();
         assert_eq!(total, JobKind::ALL.len());
+    }
+
+    #[test]
+    fn quick_media_jobs_outrank_transcodes() {
+        assert!(
+            JobKind::MediaProbe.default_priority() > JobKind::MediaThumbnail.default_priority()
+        );
+        assert!(
+            JobKind::MediaThumbnail.default_priority() > JobKind::MediaProxy.default_priority()
+        );
     }
 
     #[test]

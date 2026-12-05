@@ -85,6 +85,20 @@ WHERE id = $id AND locked_by = $worker_id AND status = 'running';
 The authoritative versions are in `crates/hornbill-queue/src/ops.rs`; keep this
 page in sync when they change.
 
+## Media jobs and priorities
+
+The completing upload enqueues `media.probe`. On success, the probe marks the
+asset ready and enqueues follow-ups for its kind in the same transaction.
+`JobKind::default_priority` keeps quick jobs ahead of long transcodes on a
+single worker.
+
+| Kind | Priority | For | Output |
+|---|---|---|---|
+| `media.probe` | 10 | every asset | metadata on `assets`; asset `ready` (or `failed` for corrupt files) |
+| `media.thumbnail` | 5 | video, image | `derived/{asset}/thumbnail.jpg` |
+| `media.waveform` | 3 | video with audio, audio | `derived/{asset}/waveform.json` |
+| `media.proxy` | 0 | video | `derived/{asset}/proxy-720.mp4` |
+
 ## Writing a Rust handler
 
 ```rust

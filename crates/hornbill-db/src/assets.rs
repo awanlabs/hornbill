@@ -150,6 +150,28 @@ pub async fn files(
     .await
 }
 
+/// One derived file of an asset owned by `owner_id`.
+pub async fn file(
+    executor: impl PgExecutor<'_>,
+    owner_id: UserId,
+    asset_id: AssetId,
+    kind: &str,
+) -> Result<Option<AssetFileRow>, sqlx::Error> {
+    sqlx::query_as!(
+        AssetFileRow,
+        r#"
+        SELECT f.kind, f.path, f.mime, f.size_bytes, f.width, f.height
+        FROM asset_files f JOIN assets a ON a.id = f.asset_id
+        WHERE f.asset_id = $1 AND a.owner_id = $2 AND f.kind = $3
+        "#,
+        asset_id as AssetId,
+        owner_id as UserId,
+        kind,
+    )
+    .fetch_optional(executor)
+    .await
+}
+
 /// Delete an asset (and, by cascade, its derived-file rows). Returns the
 /// storage paths that belonged to it, so the caller can delete the bytes
 /// after the transaction commits; `None` if the owner has no such asset.
@@ -181,6 +203,108 @@ pub async fn delete(
         paths.push(original);
         paths
     }))
+}
+
+/// Probe results for an asset.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MediaInfoUpdate {
+    pub duration_ms: Option<i64>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub fps_num: Option<i32>,
+    pub fps_den: Option<i32>,
+    pub codec: Option<String>,
+    pub has_audio: bool,
+}
+
+/// A derived file produced by the media worker.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewAssetFile<'a> {
+    pub asset_id: AssetId,
+    pub kind: &'a str,
+    pub path: &'a str,
+    pub mime: &'a str,
+    pub size_bytes: i64,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+}
+
+/// An asset by id, regardless of owner. For workers, which act on behalf
+/// of the system; API handlers must use [`get`].
+pub async fn get_by_id(
+    executor: impl PgExecutor<'_>,
+    id: AssetId,
+) -> Result<Option<AssetRow>, sqlx::Error> {
+    sqlx::query_as!(
+        AssetRow,
+        r#"
+        SELECT id AS "id: AssetId", owner_id AS "owner_id: UserId", checksum, original_path,
+               original_filename, mime, kind AS "kind: AssetKind", size_bytes,
+               status AS "status: AssetStatus", error, duration_ms, width, height,
+               fps_num, fps_den, codec, has_audio, created_at, updated_at
+        FROM assets
+        WHERE id = $1
+        "#,
+        id as AssetId,
+    )
+    .fetch_optional(executor)
+    .await
+}
+
+/// Store probe results and mark the asset ready. Returns `false` if the
+/// asset no longer exists.
+pub async fn set_media_info(
+    executor: impl PgExecutor<'_>,
+    id: AssetId,
+    info: &MediaInfoUpdate,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE assets
+        SET duration_ms = $2, width = $3, height = $4, fps_num = $5, fps_den = $6,
+            codec = $7, has_audio = $8, status = 'ready', error = NULL, updated_at = now()
+        WHERE id = $1
+        "#,
+        id as AssetId,
+        info.duration_ms,
+        info.width,
+        info.height,
+        info.fps_num,
+        info.fps_den,
+        info.codec,
+        info.has_audio,
+    )
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Record a derived file, replacing an earlier one of the same kind.
+/// Returns `false` if the asset no longer exists.
+pub async fn upsert_file(
+    executor: impl PgExecutor<'_>,
+    file: &NewAssetFile<'_>,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query!(
+        r#"
+        INSERT INTO asset_files (asset_id, kind, path, mime, size_bytes, width, height)
+        SELECT $1, $2, $3, $4, $5, $6, $7
+        WHERE EXISTS (SELECT 1 FROM assets WHERE id = $1)
+        ON CONFLICT (asset_id, kind) DO UPDATE
+        SET path = EXCLUDED.path, mime = EXCLUDED.mime, size_bytes = EXCLUDED.size_bytes,
+            width = EXCLUDED.width, height = EXCLUDED.height, created_at = now()
+        "#,
+        file.asset_id as AssetId,
+        file.kind,
+        file.path,
+        file.mime,
+        file.size_bytes,
+        file.width,
+        file.height,
+    )
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected() == 1)
 }
 
 /// Mark an asset ready (used by the media worker after probing).
@@ -255,6 +379,52 @@ mod tests {
             get(&pool, owner, first).await.unwrap().unwrap().status,
             AssetStatus::Ready
         );
+    }
+
+    #[sqlx::test(migrator = "crate::MIGRATOR")]
+    async fn probe_results_and_derived_files(pool: PgPool) {
+        let owner = upsert_dev_user(&pool).await.unwrap();
+        let id = insert(&pool, &new_asset(owner, SHA))
+            .await
+            .unwrap()
+            .unwrap();
+        let info = MediaInfoUpdate {
+            duration_ms: Some(2000),
+            width: Some(1080),
+            height: Some(1920),
+            fps_num: Some(30000),
+            fps_den: Some(1001),
+            codec: Some("h264".into()),
+            has_audio: true,
+        };
+        assert!(set_media_info(&pool, id, &info).await.unwrap());
+        let row = get_by_id(&pool, id).await.unwrap().unwrap();
+        assert_eq!(row.status, AssetStatus::Ready);
+        assert_eq!(
+            (row.width, row.height, row.fps_num),
+            (Some(1080), Some(1920), Some(30000))
+        );
+
+        let mut file = NewAssetFile {
+            asset_id: id,
+            kind: "thumbnail",
+            path: "derived/a/thumbnail.jpg",
+            mime: "image/jpeg",
+            size_bytes: 100,
+            width: Some(203),
+            height: Some(360),
+        };
+        assert!(upsert_file(&pool, &file).await.unwrap());
+        file.size_bytes = 200;
+        assert!(upsert_file(&pool, &file).await.unwrap(), "re-run replaces");
+        let files = files(&pool, id).await.unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].size_bytes, 200);
+
+        // Asset deleted while a job ran: nothing is recorded.
+        delete(&pool, owner, id).await.unwrap();
+        assert!(!upsert_file(&pool, &file).await.unwrap());
+        assert!(!set_media_info(&pool, id, &info).await.unwrap());
     }
 
     #[sqlx::test(migrator = "crate::MIGRATOR")]

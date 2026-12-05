@@ -9,5 +9,10 @@ License. The original MIT license text is reproduced in
 LICENSES/MIT-OpenCut.txt.
 
 Third-party dependencies are distributed under their own licenses.
+
+The container image includes FFmpeg (https://ffmpeg.org) from Debian, built
+under the GPL. Hornbill runs ffmpeg and ffprobe as separate processes and
+does not link against them. FFmpeg's license and source are available from
+Debian (https://packages.debian.org/source/bookworm/ffmpeg).
 Notably, mediabunny is licensed under MPL-2.0 and its files are used
 unmodified.

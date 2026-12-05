@@ -132,6 +132,62 @@
         }
       }
     },
+    "/api/assets/{id}/files/{kind}": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Download a derived file: `proxy` (≤720p MP4), `thumbnail` (JPEG) or\n`waveform` (audiowaveform JSON). Supports `Range`. 404 until the media\nworker has produced it.",
+        "operationId": "downloadAssetFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Asset id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AssetId"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "proxy, thumbnail, waveform or filmstrip",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file"
+          },
+          "206": {
+            "description": "The requested byte range"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset, or not produced yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/assets/{id}/original": {
       "get": {
         "tags": [

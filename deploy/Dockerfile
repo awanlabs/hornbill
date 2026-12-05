@@ -25,8 +25,11 @@ RUN cargo build --release --locked \
     --package hornbill-server --package hornbill-media --package hornbill-render
 
 FROM debian:bookworm-slim AS runtime
+# ffmpeg/ffprobe: run by the media worker as child processes (ADR-009).
+# Debian's build is GPL; it is invoked, never linked, so Hornbill's own code
+# stays Apache-2.0. The server role carries it unused (one image, ADR-004).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tini \
+    && apt-get install -y --no-install-recommends ca-certificates tini ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --home-dir /data hornbill \
     && mkdir -p /data && chown hornbill:hornbill /data

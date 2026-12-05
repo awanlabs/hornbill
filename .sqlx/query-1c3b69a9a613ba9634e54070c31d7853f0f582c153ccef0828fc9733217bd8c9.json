@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE assets\n        SET duration_ms = $2, width = $3, height = $4, fps_num = $5, fps_den = $6,\n            codec = $7, has_audio = $8, status = 'ready', error = NULL, updated_at = now()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1c3b69a9a613ba9634e54070c31d7853f0f582c153ccef0828fc9733217bd8c9"
+}
