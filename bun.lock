@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "opencut",
+      "name": "hornbill",
       "dependencies": {
         "@types/react": "^19.2.10",
         "@types/react-dom": "^19.2.3",
