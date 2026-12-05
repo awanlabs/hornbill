@@ -8,6 +8,7 @@ services:
       POSTGRES_DB: hornbill
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -59,7 +60,7 @@ services:
       - "3100:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://hornbill:hornbill@db:5432/hornbill
+      - DATABASE_URL=postgresql://hornbill:hornbill@db:5432/hornbill_web
       - BETTER_AUTH_SECRET=your-production-secret-key-here
       - UPSTASH_REDIS_REST_URL=http://serverless-redis-http:80
       - UPSTASH_REDIS_REST_TOKEN=example_token
@@ -78,8 +79,43 @@ services:
       retries: 5
       start_period: 30s
 
+  # Hornbill backend: one image, the role picks the binary.
+  server:
+    build:
+      context: ..
+      dockerfile: ./deploy/Dockerfile
+    image: hornbill:dev
+    restart: unless-stopped
+    environment:
+      HORNBILL_ROLE: server
+      DATABASE_URL: postgres://hornbill:hornbill@db:5432/hornbill
+      # Dev only: every request acts as one local user. Never expose this.
+      HORNBILL_AUTH_MODE: dev
+      RUST_LOG: info
+    volumes:
+      - hornbill_data:/data
+    ports:
+      - "3283:3283"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  media:
+    image: hornbill:dev
+    restart: unless-stopped
+    environment:
+      HORNBILL_ROLE: media
+      DATABASE_URL: postgres://hornbill:hornbill@db:5432/hornbill
+      RUST_LOG: info
+    volumes:
+      - hornbill_data:/data
+    depends_on:
+      server:
+        condition: service_started
+
 volumes:
   postgres_data:
+  hornbill_data:
 
 networks:
   default:
