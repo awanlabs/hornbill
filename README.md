@@ -26,23 +26,29 @@ Immich-like: one server, a web client, and later a mobile app.
 | `deploy/` | Docker Compose and (later) Kubernetes manifests | |
 | `docs/` | Architecture docs and decision records | |
 
-Not every directory exists yet; see `docs/` for the architecture and roadmap.
+See [`docs/`](docs/README.md) for the architecture, decisions and roadmap.
 
-## Getting started (web editor)
+## Getting started
 
-Prerequisites: [Bun](https://bun.sh), [Rust](https://rustup.rs) with the
-`wasm32-unknown-unknown` target, [wasm-pack](https://rustwasm.github.io/wasm-pack/),
-and Docker.
+Prerequisites: [Rust](https://rustup.rs), [wasm-pack](https://rustwasm.github.io/wasm-pack/),
+[Bun](https://bun.sh) and Docker.
 
 ```bash
-cp web/.env.example web/.env.local
 docker compose -f deploy/docker-compose.yml up -d db redis serverless-redis-http
+
+# Editor (http://localhost:3000)
+cp web/.env.example web/.env.local
 bun run build:wasm   # builds rust/wasm -> hornbill-wasm package
 bun install
 bun dev:web
+
+# API (http://localhost:3283/api/docs) and media worker
+export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
+HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server
+cargo run -p hornbill-media
 ```
 
-The editor is served at <http://localhost:3000>.
+Or run the backend in containers: `docker compose -f deploy/docker-compose.yml up -d server media`.
 
 ## Contributing
 

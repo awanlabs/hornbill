@@ -1,187 +1,100 @@
 # Contributing to Hornbill
 
-⚠️ We are currently NOT accepting feature PRs while we build out the core editor.
+Thanks for helping! Hornbill is early (bootstrap stage), so for anything bigger
+than a bug fix, **open an issue first** so we can agree on the approach before
+you write code.
 
-If you want to contribute:
+- New to the codebase? Look for `good first issue`. Most are in `web/` (TypeScript).
+- Read [`docs/architecture/00_system_overview.md`](../docs/architecture/00_system_overview.md)
+  for the big picture.
 
-1. Open an issue first to discuss
-2. Wait for maintainer approval
-3. Only then start coding
-
-Critical bug fixes may be accepted on a case-by-case basis.
-
-Thank you for your interest in contributing to Hornbill! This document provides guidelines and instructions for contributing.
-
-## Getting Started
+## Setup
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/en/) (v18 or later)
-- [Bun](https://bun.sh/docs/installation)
-  (for `npm` alternative)
-- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
-- Rust toolchain (for `rust/`, `server/` and `workers/`)
+| Tool | For |
+|---|---|
+| [Rust](https://rustup.rs) (version pinned by `rust-toolchain.toml`) | everything; the editor uses Rust via WASM |
+| [wasm-pack](https://rustwasm.github.io/wasm-pack/) | building `rust/wasm` for the editor |
+| [Bun](https://bun.sh) 1.2+ | `web/` and the TS SDK |
+| [Docker](https://docs.docker.com/get-docker/) | Postgres (and Redis for the web app) |
+| [sqlx-cli](https://crates.io/crates/sqlx-cli) (optional) | only when you change SQL |
 
-> **Note:** Docker is optional, but it's essential for running the local database and Redis services. If you're planning to contribute to frontend features, you can skip the Docker setup. If you have followed the steps below in [Setup](#setup), you're all set to go!
+### First run
 
-### Setup
+```bash
+git clone <your fork> && cd hornbill
 
-1. Fork the repository
-2. Clone your fork locally
-3. Navigate to the web app directory: `cd web`
-4. Copy `.env.example` to `.env.local`:
+# Databases: "hornbill" (server) and "hornbill_web" (web app's legacy auth)
+docker compose -f deploy/docker-compose.yml up -d db redis serverless-redis-http
 
-   ```bash
-   # Unix/Linux/Mac
-   cp .env.example .env.local
+# Editor
+cp web/.env.example web/.env.local
+bun run build:wasm      # builds rust/wasm → the hornbill-wasm package
+bun install
+bun dev:web             # http://localhost:3000
 
-   # Windows Command Prompt
-   copy .env.example .env.local
+# API server and media worker
+export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
+HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # http://localhost:3283/api/docs
+cargo run -p hornbill-media
+```
 
-   # Windows PowerShell
-   Copy-Item .env.example .env.local
-   ```
+Rebuild the WASM package (`bun run build:wasm`, or `bun dev:wasm` to watch)
+after editing anything under `rust/`.
 
-5. Install dependencies: `bun install`
-6. Start the development server: `bun run dev`
+## Before you push
 
-> **Note:** `web` uses the local WASM build (`rust/wasm/pkg`). Run `bun run build:wasm` from the repo root before `bun install`, and again after editing `rust/`. Requires Rust, the `wasm32-unknown-unknown` target and `wasm-pack`.
+| Changed | Run |
+|---|---|
+| Rust | `cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
+| SQL (queries or migrations) | `cargo sqlx prepare --workspace -- --all-targets`, then commit `.sqlx/` |
+| An API route or DTO | `open-api/bin/generate.sh`, then commit `open-api/` |
+| Web | `cd web && bunx tsc --noEmit -p . && bun run lint` |
 
-## What to Focus On
+`cargo test` needs `DATABASE_URL` pointing at a Postgres server. Each database
+test gets its own fresh database.
 
-**🎯 Good Areas to Contribute:**
+CI runs all of the above, plus `cargo deny` (licenses). If CI says
+`open-api/ is out of date`, run the generator and commit.
 
-- Timeline functionality and UI improvements
-- Project management features
-- Performance optimizations
-- Bug fixes in existing functionality
-- UI/UX improvements
-- Documentation and testing
+## Adding an API endpoint
 
-**⚠️ Areas to Avoid:**
+1. **DTOs** in `server/src/routes/<area>.rs`: `#[derive(Serialize|Deserialize, ToSchema)]`,
+   `#[serde(rename_all = "camelCase")]`.
+2. **Handler** annotated with `#[utoipa::path(...)]` (method, path, tag,
+   `operation_id`, every response including errors as `body = Problem`).
+   Take `CurrentUser` for authenticated routes. Use `crate::extract::{Json, Path}`
+   so bad input returns problem+json.
+3. **Data access** as a function in `crates/hornbill-db` (`sqlx::query!`, scoped
+   by `owner_id`, takes `impl PgExecutor`). If a worker needs the same logic,
+   it belongs in `crates/`.
+4. **Errors:** return `ApiError` (`not_found`, `unprocessable`,
+   `version_conflict`, ...). Bad input is 4xx, server faults are 5xx.
+5. **Register** the handler in the area's `router()` with `routes!(...)`.
+6. **Test** in `server/tests/` with `#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]`:
+   the happy path and every error status you documented.
+7. **Regenerate** with `open-api/bin/generate.sh`, and commit the spec and SDK.
 
-- Preview panel enhancements (text fonts, stickers, effects)
-- Export functionality improvements
-- Preview rendering optimizations
+## Adding a background job
 
-**Why?** We're currently planning a major refactor of the preview system. The current preview renders DOM elements (HTML), but we're moving to a binary rendering approach similar to CapCut. This new system will ensure consistency between preview and export, and provide much better performance and quality.
+1. Payload struct in `crates/hornbill-core/src/payloads.rs` implementing
+   `JobPayload` (add a `JobKind` if new).
+2. `JobHandler` impl in the worker (`workers/<role>/src/lib.rs`), registered in
+   `worker()`. Return `JobError::Permanent` for bad input and
+   `JobError::Retryable` for transient failures.
+3. Enqueue with `hornbill_queue::enqueue_payload(&mut tx, ...)` in the same
+   transaction as the row it refers to.
 
-The current HTML-based preview is essentially a prototype - the binary approach will be the "real deal." To avoid wasted effort, please focus on other areas of the application until this refactor is complete.
+## Guidelines
 
-If you're unsure whether your idea falls into the preview category, feel free to open a GitHub issue and ask!
+- Follow [`docs/guardrails`](../docs/guardrails/): no `unwrap` outside tests, SQL
+  only via binds, thin handlers, never edit generated files.
+- Check a dependency's license before adding it (GPL/AGPL is not accepted).
+- Big or hard-to-reverse decisions get an ADR in `docs/decisions/`.
+- Keep PRs focused, and describe *why* as well as what.
 
-## Development Setup
+## Reporting bugs and ideas
 
-### Local Development
-
-1. Start the database and Redis services:
-
-   ```bash
-   # From project root
-   docker-compose up -d
-   ```
-
-2. Navigate to the web app directory:
-
-   ```bash
-   cd web
-   ```
-
-3. Copy `.env.example` to `.env.local`:
-
-   ```bash
-   # Unix/Linux/Mac
-   cp .env.example .env.local
-
-   # Windows Command Prompt
-   copy .env.example .env.local
-
-   # Windows PowerShell
-   Copy-Item .env.example .env.local
-   ```
-
-4. Configure required environment variables in `.env.local`:
-
-   **Required Variables:**
-
-   ```bash
-   # Database (matches docker-compose.yaml)
-   DATABASE_URL="postgresql://hornbill:hornbill@localhost:5432/hornbill"
-
-   # Generate a secure secret for Better Auth
-   BETTER_AUTH_SECRET="your-generated-secret-here"
-   NEXT_PUBLIC_SITE_URL="http://localhost:3000"
-
-   # Redis (matches docker-compose.yaml)
-   UPSTASH_REDIS_REST_URL="http://localhost:8079"
-   UPSTASH_REDIS_REST_TOKEN="example_token"
-
-   # Development
-   NODE_ENV="development"
-   ```
-
-   **Generate BETTER_AUTH_SECRET:**
-
-   ```bash
-   # Unix/Linux/Mac
-   openssl rand -base64 32
-
-   # Windows PowerShell (simple method)
-   [System.Web.Security.Membership]::GeneratePassword(32, 0)
-
-   # Cross-platform (using Node.js)
-   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-
-   # Or use an online generator: https://generate-secret.vercel.app/32
-   ```
-
-5. Run database migrations: `bun run db:migrate`
-6. Start the development server: `bun run dev`
-
-## How to Contribute
-
-### Reporting Bugs
-
-- Use the bug report template
-- Include steps to reproduce
-- Provide screenshots if applicable
-
-### Suggesting Features
-
-- Use the feature request template
-- Explain the use case
-- Consider implementation details
-
-### Code Contributions
-
-1. Create a new branch: `git checkout -b feature/your-feature-name`
-2. Make your changes
-3. Run the relevant checks for the area you touched:
-
-   - Web changes: from `web`, run `bun run lint` and `bun run format`
-
-4. Commit your changes with a descriptive message
-5. Push to your fork and create a pull request
-
-## Code Style
-
-- We use ESLint for linting and Prettier for formatting
-- Run `bun run format` from the `web` directory to format code
-- Run `bun run lint` from the `web` directory to check for linting issues
-- Follow the existing code patterns
-
-## Pull Request Process
-
-1. Fill out the pull request template completely
-2. Link any related issues
-3. Ensure CI passes
-4. Request review from maintainers
-5. Address any feedback
-
-## Community
-
-- Be respectful and inclusive
-- Follow our Code of Conduct
-- Help others in discussions and issues
-
-Thank you for contributing!
+Use the issue templates. For security issues, see [SECURITY.md](SECURITY.md);
+please don't open public issues for those.

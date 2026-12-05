@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+Short records of decisions that shape the codebase. Add a new ADR rather than
+editing an accepted one; mark the old one *Superseded by ADR-NNN*.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [001](ADR-001-rust-api-server.md) | API server in Rust (axum + sqlx) | Accepted |
+| [002](ADR-002-code-first-openapi.md) | Code-first OpenAPI with utoipa | Accepted |
+| [003](ADR-003-postgres-job-queue.md) | Own job queue on Postgres (SKIP LOCKED) | Accepted |
+| [004](ADR-004-one-image-binary-per-role.md) | One image, one binary per role; ml separate | Accepted |
+| [005](ADR-005-relative-content-addressed-storage.md) | Relative, content-addressed storage paths | Accepted |
+| [006](ADR-006-timeline-single-source.md) | Timeline document modelled once, in Rust | Accepted |
+| [007](ADR-007-separate-web-database.md) | Web legacy auth in a separate database | Accepted |
+
+Template: Context → Decision → Consequences (+ Alternatives considered).
