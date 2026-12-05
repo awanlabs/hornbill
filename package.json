@@ -1,5 +1,6 @@
 {
   "name": "opencut",
+  "license": "Apache-2.0",
   "packageManager": "bun@1.2.18",
   "workspaces": [
     "web"
