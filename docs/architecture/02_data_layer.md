@@ -38,6 +38,7 @@ erDiagram
         int canvas_width
         int canvas_height
         bigint duration_ticks
+        text thumbnail "data URL, from the document (0002)"
         uuid cover_asset_id "FK added with assets"
         timestamptz created_at
         timestamptz updated_at
@@ -115,8 +116,9 @@ from the document on every save.
 - **IDs.** UUIDv7 from the application, never `gen_random_uuid()`.
 - **Time.** `timestamptz` everywhere; `updated_at` is set explicitly by queries.
 - **Paths.** Relative to the storage root, never absolute ([05](05_storage.md)).
-- **Documents.** Append-only `project_revisions`; the newest is current. Old
-  revisions give history and undo-after-reload for free. Pruning comes later.
+- **Documents.** `project_revisions` is append-only; the newest is current. The
+  editor autosaves shortly after every change, so each save also prunes
+  revisions beyond the latest 50 (`REVISIONS_TO_KEEP`).
 - **Optimistic locking.** `UPDATE projects ... WHERE version = $base` and
   `INSERT project_revisions` run in one transaction. A mismatch returns 409 with
   `currentVersion`. CRDTs are out of scope unless real-time collaboration

@@ -77,6 +77,11 @@ impl ApiError {
         }
     }
 
+    /// The resource already exists (e.g. a client-chosen id is taken).
+    pub fn already_exists(detail: impl Into<String>) -> Self {
+        Self::new(StatusCode::CONFLICT, "already_exists", detail)
+    }
+
     pub fn unprocessable(detail: impl Into<String>, issues: Vec<ValidationIssue>) -> Self {
         Self {
             issues,

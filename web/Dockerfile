@@ -6,6 +6,9 @@ WORKDIR /app
 
 ARG FREESOUND_CLIENT_ID
 ARG FREESOUND_API_KEY
+# Hornbill API base URL. Baked into the build: Next.js inlines NEXT_PUBLIC_*
+# values and computes the /hornbill-api rewrite at build time.
+ARG NEXT_PUBLIC_HORNBILL_API_URL
 
 COPY package.json package.json
 COPY bun.lock bun.lock
@@ -25,6 +28,7 @@ ENV BETTER_AUTH_SECRET="build-time-secret"
 ENV UPSTASH_REDIS_REST_URL="http://localhost:8079"
 ENV UPSTASH_REDIS_REST_TOKEN="example_token"
 ENV NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+ENV NEXT_PUBLIC_HORNBILL_API_URL=$NEXT_PUBLIC_HORNBILL_API_URL
 
 ENV FREESOUND_CLIENT_ID=$FREESOUND_CLIENT_ID
 ENV FREESOUND_API_KEY=$FREESOUND_API_KEY

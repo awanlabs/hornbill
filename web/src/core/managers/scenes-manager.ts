@@ -1,6 +1,6 @@
 import type { EditorCore } from "@/core";
 import type { Bookmark, SceneTracks, TScene } from "@/timeline";
-import { storageService } from "@/services/storage/service";
+import { getProjectStore } from "@/services/projects";
 import {
 	getMainScene,
 	ensureMainScene,
@@ -175,12 +175,12 @@ export class ScenesManager {
 
 	async loadProjectScenes({ projectId }: { projectId: string }): Promise<void> {
 		try {
-			const result = await storageService.loadProject({ id: projectId });
-			if (result?.project.scenes) {
-				const ensuredScenes = result.project.scenes ?? [];
+			const project = await getProjectStore().loadProject({ id: projectId });
+			if (project?.scenes) {
+				const ensuredScenes = project.scenes ?? [];
 				const currentScene = findCurrentScene({
 					scenes: ensuredScenes,
-					currentSceneId: result.project.currentSceneId,
+					currentSceneId: project.currentSceneId,
 				});
 
 				this.list = ensuredScenes;

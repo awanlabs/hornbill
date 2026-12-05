@@ -75,13 +75,39 @@ path up front ([06 Client fallback](06_client_fallback.md)). `gpu` reports
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/health` | public |
-| GET | `/api/projects` | yours, newest first |
-| POST | `/api/projects` | `{ name }` → 201, version 0, no document |
+| GET | `/api/projects` | yours, newest first; includes `thumbnail` |
+| POST | `/api/projects` | `{ id?, name, document? }` → 201. `id` is any UUID (generated if omitted; 409 `already_exists` if taken). With `document`, it is saved as version 1 |
 | GET | `/api/projects/{id}` | `{ project, document \| null }` |
 | PUT | `/api/projects/{id}/document` | `{ baseVersion, document }` → `{ version }`; 409 / 422 |
+| DELETE | `/api/projects/{id}` | 204; 404 if not yours or missing |
 
-`document.metadata.id` must equal the project id. The server keeps project ids;
-documents cannot be moved between projects by editing JSON.
+`document.metadata.id` must equal the project id, so documents cannot be moved
+between projects by editing JSON. Clients may choose ids so the editor keeps the
+UUIDs it already uses locally.
+
+## Web client
+
+The editor persists projects through a `ProjectStore`
+(`web/src/services/projects/`), chosen once from configuration:
+
+| `NEXT_PUBLIC_HORNBILL_API_URL` | Store | Projects live in |
+|---|---|---|
+| unset | `LocalProjectStore` | the browser (IndexedDB), as before |
+| set | `ServerProjectStore` | the server; the browser calls `/hornbill-api/*`, which Next.js rewrites to the API (same origin, no CORS) |
+
+The server store remembers the version it last loaded or saved per project and
+sends it as `baseVersion`. On save errors, `ProjectManager` does one of three
+things:
+
+- **409:** pauses autosave and asks the user to *Reload* or *Keep mine*
+  (`overwriteProject`, which saves on the server's current version).
+- **Network error or 5xx:** keeps the changes in memory, shows one toast, and
+  retries every 5 s.
+- **Other 4xx:** shows the server's message.
+
+Media files still live in the browser (per project, in OPFS). Opening a
+server-saved project on another device shows its timeline without media until
+uploads land (roadmap step 1b).
 
 ## Auth
 

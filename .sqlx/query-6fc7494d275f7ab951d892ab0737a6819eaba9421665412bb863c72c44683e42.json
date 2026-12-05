@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id AS \"id: ProjectId\", owner_id AS \"owner_id: UserId\", name, version,\n               fps_num, fps_den, canvas_width, canvas_height, duration_ticks,\n               created_at, updated_at\n        FROM projects\n        WHERE id = $1 AND owner_id = $2\n        ",
+  "query": "\n        SELECT id AS \"id: ProjectId\", owner_id AS \"owner_id: UserId\", name, version,\n               fps_num, fps_den, canvas_width, canvas_height, duration_ticks, thumbnail,\n               created_at, updated_at\n        FROM projects\n        WHERE owner_id = $1\n        ORDER BY updated_at DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -104,6 +104,17 @@
       },
       {
         "ordinal": 9,
+        "name": "thumbnail",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "thumbnail"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -127,7 +138,6 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid"
       ]
     },
@@ -141,9 +151,10 @@
       true,
       true,
       true,
+      true,
       false,
       false
     ]
   },
-  "hash": "25bb326fedfdbde5f276830df12fa63fb21b5ec50a33fc91cd3b606a1c475826"
+  "hash": "6fc7494d275f7ab951d892ab0737a6819eaba9421665412bb863c72c44683e42"
 }
