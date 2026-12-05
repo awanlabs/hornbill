@@ -14,6 +14,9 @@ masks = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 
+[dev-dependencies]
+serde_json = { workspace = true }
+
 [lints.cargo]
 # OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
 missing_lints_inheritance = "allow"

@@ -781,6 +781,7 @@ dependencies = [
  "hornbill-gpu",
  "hornbill-masks",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
