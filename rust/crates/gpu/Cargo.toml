@@ -17,3 +17,7 @@ web-sys = { version = "0.3.93", features = ["Document", "Window", "HtmlCanvasEle
 [features]
 default = []
 wasm = ["wgpu/webgl"]
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"

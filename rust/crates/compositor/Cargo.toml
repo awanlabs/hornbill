@@ -12,3 +12,11 @@ gpu = { workspace = true }
 masks = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"
+
+[lints.clippy]
+# Upstream GPU pipeline helpers take many wgpu handles.
+too_many_arguments = "allow"

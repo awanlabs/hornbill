@@ -13,3 +13,7 @@ crate-type = ["rlib"]
 bytemuck = { workspace = true }
 gpu = { workspace = true }
 wgpu = { workspace = true }
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"

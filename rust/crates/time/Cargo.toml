@@ -18,3 +18,7 @@ wasm-bindgen = { workspace = true, optional = true }
 
 [features]
 wasm = ["dep:wasm-bindgen", "dep:tsify-next", "tsify-next/js"]
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"
