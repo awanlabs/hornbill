@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM project_revisions WHERE project_id = $1 AND version <= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "31ec0a7e45ad6f15b71e6988e286fdfc7506949a18b67762ea81af2d0b08dbcf"
+}

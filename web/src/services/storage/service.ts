@@ -1,5 +1,4 @@
 import type { TProject, TProjectMetadata } from "@/project/types";
-import { getProjectDurationFromScenes } from "@/timeline/scenes";
 import type { MediaAsset } from "@/media/types";
 import { IndexedDBAdapter } from "./indexeddb-adapter";
 import { OPFSAdapter } from "./opfs-adapter";
@@ -10,46 +9,17 @@ import {
 	isStorageQuotaExceededError,
 	readStorageQuotaStatus,
 } from "./quota";
-import type {
-	MediaAssetData,
-	StorageConfig,
-	SerializedProject,
-	SerializedScene,
-} from "./types";
+import type { MediaAssetData, StorageConfig, SerializedProject } from "./types";
+import {
+	deserializeProject,
+	metadataFromSerialized,
+	serializeProject,
+} from "./serialization";
 import type { SavedSoundsData, SavedSound, SoundEffect } from "@/sounds/types";
 import {
 	migrations,
 	runStorageMigrations,
 } from "@/services/storage/migrations";
-import type { Bookmark, SceneTracks, TScene } from "@/timeline";
-import { roundMediaTime } from "@/wasm";
-
-function normalizeBookmarks({ raw }: { raw: unknown }): Bookmark[] {
-	if (!Array.isArray(raw)) return [];
-	return raw
-		.map((item): Bookmark | null => {
-			if (typeof item === "number") {
-				return { time: roundMediaTime({ time: item }) };
-			}
-			const obj = item as Record<string, unknown>;
-			if (
-				typeof obj !== "object" ||
-				obj === null ||
-				typeof obj.time !== "number"
-			) {
-				return null;
-			}
-			return {
-				time: roundMediaTime({ time: obj.time }),
-				...(typeof obj.note === "string" && { note: obj.note }),
-				...(typeof obj.color === "string" && { color: obj.color }),
-				...(typeof obj.duration === "number" && {
-					duration: roundMediaTime({ time: obj.duration }),
-				}),
-			};
-		})
-		.filter((b): b is Bookmark => b !== null);
-}
 
 class StorageService {
 	private projectsAdapter: IndexedDBAdapter<SerializedProject>;
@@ -118,52 +88,10 @@ class StorageService {
 		return isStorageQuotaExceededError({ error });
 	}
 
-	private stripAudioBuffers({ tracks }: { tracks: SceneTracks }): SceneTracks {
-		return {
-			...tracks,
-			audio: tracks.audio.map((track) => ({
-				...track,
-				elements: track.elements.map((element) => {
-					const { buffer: _buffer, ...rest } = element;
-					return rest;
-				}),
-			})),
-		};
-	}
-
 	async saveProject({ project }: { project: TProject }): Promise<void> {
-		const duration =
-			project.metadata.duration ??
-			getProjectDurationFromScenes({ scenes: project.scenes });
-		const serializedScenes: SerializedScene[] = project.scenes.map((scene) => ({
-			id: scene.id,
-			name: scene.name,
-			isMain: scene.isMain,
-			tracks: this.stripAudioBuffers({ tracks: scene.tracks }),
-			bookmarks: scene.bookmarks,
-			createdAt: scene.createdAt.toISOString(),
-			updatedAt: scene.updatedAt.toISOString(),
-		}));
-
-		const serializedProject: SerializedProject = {
-			metadata: {
-				id: project.metadata.id,
-				name: project.metadata.name,
-				thumbnail: project.metadata.thumbnail,
-				duration,
-				createdAt: project.metadata.createdAt.toISOString(),
-				updatedAt: project.metadata.updatedAt.toISOString(),
-			},
-			scenes: serializedScenes,
-			currentSceneId: project.currentSceneId,
-			settings: project.settings,
-			version: project.version,
-			timelineViewState: project.timelineViewState,
-		};
-
 		await this.projectsAdapter.set({
 			key: project.metadata.id,
-			value: serializedProject,
+			value: serializeProject({ project }),
 		});
 	}
 
@@ -174,53 +102,16 @@ class StorageService {
 	}): Promise<{ project: TProject } | null> {
 		await this.ensureMigrations();
 		const serializedProject = await this.projectsAdapter.get(id);
-
 		if (!serializedProject) return null;
 
-		if (
-			typeof serializedProject !== "object" ||
-			serializedProject === null ||
-			typeof serializedProject.metadata !== "object" ||
-			serializedProject.metadata === null
-		) {
+		const project = deserializeProject({ serialized: serializedProject });
+		if (!project) {
 			console.warn(
 				"[storage] Skipping malformed project entry (missing metadata):",
 				{ id, entry: serializedProject },
 			);
 			return null;
 		}
-
-		const scenes =
-			serializedProject.scenes?.map((scene) => ({
-				id: scene.id,
-				name: scene.name,
-				isMain: scene.isMain,
-				tracks: scene.tracks,
-				bookmarks: normalizeBookmarks({ raw: scene.bookmarks }),
-				createdAt: new Date(scene.createdAt),
-				updatedAt: new Date(scene.updatedAt),
-			})) ?? [];
-
-		const project: TProject = {
-			metadata: {
-				id: serializedProject.metadata.id,
-				name: serializedProject.metadata.name,
-				thumbnail: serializedProject.metadata.thumbnail,
-				duration: roundMediaTime({
-					time:
-						serializedProject.metadata.duration ??
-						getProjectDurationFromScenes({ scenes }),
-				}),
-				createdAt: new Date(serializedProject.metadata.createdAt),
-				updatedAt: new Date(serializedProject.metadata.updatedAt),
-			},
-			scenes,
-			currentSceneId: serializedProject.currentSceneId || "",
-			settings: serializedProject.settings,
-			version: serializedProject.version,
-			timelineViewState: serializedProject.timelineViewState,
-		};
-
 		return { project };
 	}
 
@@ -246,33 +137,15 @@ class StorageService {
 
 		const metadata: TProjectMetadata[] = [];
 		for (const serializedProject of serializedProjects) {
-			if (
-				typeof serializedProject !== "object" ||
-				serializedProject === null ||
-				typeof serializedProject.metadata !== "object" ||
-				serializedProject.metadata === null
-			) {
+			const entry = metadataFromSerialized({ serialized: serializedProject });
+			if (!entry) {
 				console.warn(
 					"[storage] Skipping malformed project entry (missing metadata):",
 					serializedProject,
 				);
 				continue;
 			}
-
-			metadata.push({
-				id: serializedProject.metadata.id,
-				name: serializedProject.metadata.name,
-				thumbnail: serializedProject.metadata.thumbnail,
-				duration: roundMediaTime({
-					time:
-						serializedProject.metadata.duration ??
-						getProjectDurationFromScenes({
-							scenes: (serializedProject.scenes ?? []) as unknown as TScene[],
-						}),
-				}),
-				createdAt: new Date(serializedProject.metadata.createdAt),
-				updatedAt: new Date(serializedProject.metadata.updatedAt),
-			});
+			metadata.push(entry);
 		}
 
 		return metadata.sort(

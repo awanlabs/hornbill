@@ -37,7 +37,7 @@ tests/run.sh --list        # all checks and groups
 | `web-build` | `next build` fails |
 | `web-lint` | ESLint errors or warnings exceed `baselines/web-lint.json` |
 | `web-test` | `bun test` failures exceed, or passes drop below, `baselines/web-test.json` |
-| `openapi-fresh` | the committed spec or SDK differ from what the server code generates |
+| `openapi-fresh` | the spec or SDK on disk differ from what the server code generates |
 | `brand` | OpenCut names or domains reach the product, or the license credit is removed |
 | `licenses` | a dependency's license or source is not allowed by `deny.toml` |
 | `docker-build` | the backend image fails to build, or the entrypoint accepts a bad role |

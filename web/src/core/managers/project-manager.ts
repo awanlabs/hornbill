@@ -9,13 +9,22 @@ import type {
 } from "@/project/types";
 import type { ExportOptions, ExportResult, ExportState } from "@/export";
 import { storageService } from "@/services/storage/service";
+import {
+	getProjectStore,
+	ProjectConflictError,
+	ProjectRejectedError,
+	ProjectServerUnavailableError,
+} from "@/services/projects";
 import { toast } from "sonner";
 import { generateUUID } from "@/utils/id";
 import { UpdateProjectSettingsCommand } from "@/commands/project";
 import { DEFAULT_BACKGROUND_COLOR } from "@/background/color";
 import { DEFAULT_CANVAS_SIZE } from "@/canvas/sizes";
 import { DEFAULT_FPS } from "@/fps/defaults";
-import { buildDefaultScene, getProjectDurationFromScenes } from "@/timeline/scenes";
+import {
+	buildDefaultScene,
+	getProjectDurationFromScenes,
+} from "@/timeline/scenes";
 import { buildScene } from "@/services/renderer/scene-builder";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import {
@@ -45,6 +54,10 @@ export class ProjectManager {
 	private invalidProjectIds = new Set<string>();
 	private storageMigrationPromise: Promise<void> | null = null;
 	private listeners = new Set<() => void>();
+	private readonly store = getProjectStore();
+	private isResolvingConflict = false;
+	private saveRetryTimer: ReturnType<typeof setTimeout> | null = null;
+	private lastSaveErrorToast = 0;
 	private migrationState: MigrationState = {
 		isMigrating: false,
 		fromVersion: null,
@@ -115,7 +128,7 @@ export class ProjectManager {
 		});
 
 		try {
-			await storageService.saveProject({ project: newProject });
+			await this.store.createProject({ project: newProject });
 			this.updateMetadata(newProject);
 
 			return newProject.metadata.id;
@@ -137,12 +150,10 @@ export class ProjectManager {
 		this.editor.scenes.clearScenes();
 
 		try {
-			const result = await storageService.loadProject({ id });
-			if (!result) {
+			const project = await this.store.loadProject({ id });
+			if (!project) {
 				throw new Error(`Project with id ${id} not found`);
 			}
-
-			const project = result.project;
 
 			this.active = project;
 			this.notify();
@@ -201,12 +212,107 @@ export class ProjectManager {
 				},
 			};
 
-			await storageService.saveProject({ project: updatedProject });
+			await this.store.saveProject({ project: updatedProject });
 			this.active = updatedProject;
 			this.updateMetadata(updatedProject);
 		} catch (error) {
-			console.error("Failed to save project:", error);
+			this.handleSaveError({ error });
 		}
+	}
+
+	/**
+	 * Saving failed. Conflicts and server outages need different handling:
+	 * a conflict means someone else saved (ask the user), an outage means
+	 * retry later (keep the changes), a rejection means the data is invalid.
+	 */
+	private handleSaveError({ error }: { error: unknown }): void {
+		if (error instanceof ProjectConflictError) {
+			this.handleSaveConflict();
+			return;
+		}
+		if (error instanceof ProjectServerUnavailableError) {
+			console.warn("Server unavailable; will retry saving:", error);
+			this.toastSaveProblem({
+				message: "Can't reach the server",
+				description: "Your changes are kept and will be saved when it's back.",
+			});
+			this.scheduleSaveRetry();
+			return;
+		}
+		console.error("Failed to save project:", error);
+		this.toastSaveProblem({
+			message: "Couldn't save the project",
+			description:
+				error instanceof ProjectRejectedError || error instanceof Error
+					? error.message
+					: "Please try again",
+		});
+	}
+
+	private toastSaveProblem({
+		message,
+		description,
+	}: {
+		message: string;
+		description: string;
+	}): void {
+		// Autosave runs often; don't stack identical toasts.
+		const now = Date.now();
+		if (now - this.lastSaveErrorToast < 15_000) return;
+		this.lastSaveErrorToast = now;
+		toast.error(message, { description });
+	}
+
+	private scheduleSaveRetry(): void {
+		if (this.saveRetryTimer) return;
+		this.saveRetryTimer = setTimeout(() => {
+			this.saveRetryTimer = null;
+			this.editor.save.markDirty({ force: true });
+		}, 5_000);
+	}
+
+	private handleSaveConflict(): void {
+		if (this.isResolvingConflict || !this.active) return;
+		this.isResolvingConflict = true;
+		this.editor.save.pause();
+		const projectId = this.active.metadata.id;
+
+		const finish = () => {
+			this.isResolvingConflict = false;
+			this.editor.save.resume();
+		};
+
+		toast.warning("This project was changed somewhere else", {
+			description:
+				"It was saved from another tab or device. Reload to get that version, or keep yours and overwrite it.",
+			duration: Number.POSITIVE_INFINITY,
+			action: {
+				label: "Reload",
+				onClick: () => {
+					this.isResolvingConflict = false;
+					void this.loadProject({ id: projectId }).catch((error) => {
+						console.error("Failed to reload project:", error);
+						toast.error("Failed to reload the project");
+					});
+				},
+			},
+			cancel: {
+				label: "Keep mine",
+				onClick: () => {
+					const project = this.active;
+					if (!project || project.metadata.id !== projectId) {
+						finish();
+						return;
+					}
+					const scenes = this.editor.scenes.getScenes();
+					void this.store
+						.overwriteProject({ project: { ...project, scenes } })
+						.then(() => toast.success("Saved your version"))
+						.catch((error) => this.handleSaveError({ error }))
+						.finally(finish);
+				},
+			},
+		});
 	}
 
 	async export({ options }: { options: ExportOptions }): Promise<ExportResult> {
@@ -255,7 +361,7 @@ export class ProjectManager {
 		try {
 			await this.ensureStorageMigrations();
 			try {
-				const metadata = await storageService.loadAllProjectsMetadata();
+				const metadata = await this.store.listProjects();
 				this.savedProjects = metadata;
 				this.notify();
 			} catch (error) {
@@ -282,7 +388,7 @@ export class ProjectManager {
 				uniqueIds.map((id) =>
 					Promise.all([
 						storageService.deleteProjectMedia({ projectId: id }),
-						storageService.deleteProject({ id }),
+						this.store.deleteProject({ id }),
 					]),
 				),
 			);
@@ -323,8 +429,8 @@ export class ProjectManager {
 		name: string;
 	}): Promise<void> {
 		try {
-			const result = await storageService.loadProject({ id });
-			if (!result) {
+			const project = await this.store.loadProject({ id });
+			if (!project) {
 				toast.error("Project not found", {
 					description: "Please try again",
 				});
@@ -332,15 +438,15 @@ export class ProjectManager {
 			}
 
 			const updatedProject: TProject = {
-				...result.project,
+				...project,
 				metadata: {
-					...result.project.metadata,
+					...project.metadata,
 					name,
 					updatedAt: new Date(),
 				},
 			};
 
-			await storageService.saveProject({ project: updatedProject });
+			await this.store.saveProject({ project: updatedProject });
 
 			if (this.active?.metadata.id === id) {
 				this.active = updatedProject;
@@ -371,8 +477,8 @@ export class ProjectManager {
 
 			const loadResults = await Promise.all(
 				uniqueIds.map(async (projectId) => {
-					const result = await storageService.loadProject({ id: projectId });
-					return { projectId, project: result?.project ?? null };
+					const project = await this.store.loadProject({ id: projectId });
+					return { projectId, project };
 				}),
 			);
 
@@ -447,7 +553,7 @@ export class ProjectManager {
 
 			await Promise.all(
 				duplicationPlans.map(({ newProject }) =>
-					storageService.saveProject({ project: newProject }),
+					this.store.createProject({ project: newProject }),
 				),
 			);
 

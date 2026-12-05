@@ -69,6 +69,10 @@ HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server
 cargo run -p hornbill-media
 ```
 
+To save projects on the server instead of in the browser, start the editor with
+`NEXT_PUBLIC_HORNBILL_API_URL=http://localhost:3283 bun dev:web` (or set it in
+`web/.env.local`).
+
 Or run the backend in containers: `docker compose -f deploy/docker-compose.yml up -d server media`.
 
 ## Contributing

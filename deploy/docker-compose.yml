@@ -53,6 +53,8 @@ services:
       context: ..
       dockerfile: ./web/Dockerfile
       args:
+        # Projects are saved on the Hornbill server (proxied at /hornbill-api).
+        - NEXT_PUBLIC_HORNBILL_API_URL=http://server:3283
         - FREESOUND_CLIENT_ID=${FREESOUND_CLIENT_ID}
         - FREESOUND_API_KEY=${FREESOUND_API_KEY}
     restart: unless-stopped
@@ -72,6 +74,8 @@ services:
         condition: service_healthy
       serverless-redis-http:
         condition: service_healthy
+      server:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health || exit 1"]
       interval: 30s

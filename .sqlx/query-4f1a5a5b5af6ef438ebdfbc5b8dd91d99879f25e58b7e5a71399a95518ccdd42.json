@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE projects\n        SET version = version + 1,\n            name = $4, fps_num = $5, fps_den = $6,\n            canvas_width = $7, canvas_height = $8, duration_ticks = $9,\n            updated_at = now()\n        WHERE id = $1 AND owner_id = $2 AND version = $3\n        RETURNING version\n        ",
+  "query": "\n        UPDATE projects\n        SET version = version + 1,\n            name = $4, fps_num = $5, fps_den = $6,\n            canvas_width = $7, canvas_height = $8, duration_ticks = $9,\n            thumbnail = $10,\n            updated_at = now()\n        WHERE id = $1 AND owner_id = $2 AND version = $3\n        RETURNING version\n        ",
   "describe": {
     "columns": [
       {
@@ -25,12 +25,13 @@
         "Int4",
         "Int4",
         "Int4",
-        "Int8"
+        "Int8",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "34e36df12870d821e7315a166698effabbba01bc0cdc636ceb540fe38ca8d3f6"
+  "hash": "4f1a5a5b5af6ef438ebdfbc5b8dd91d99879f25e58b7e5a71399a95518ccdd42"
 }

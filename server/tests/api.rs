@@ -261,3 +261,86 @@ async fn serves_the_spec_and_docs(pool: PgPool) {
     assert_eq!(status, StatusCode::OK);
     assert!(content_type.unwrap().starts_with("text/html"));
 }
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn create_with_client_id_and_first_document(pool: PgPool) {
+    let app = dev_app(pool).await;
+    // The editor's own ids are random UUIDs (v4); the server accepts them.
+    let id = "6f1c2b8e-4d3a-4b7e-9f10-2a3b4c5d6e7f";
+    let mut doc = document_for(id, "Imported");
+    doc["metadata"]["thumbnail"] = "data:image/png;base64,AAAA".into();
+
+    let (status, _, project) = send(
+        &app,
+        "POST",
+        "/api/projects",
+        Some(json!({ "id": id, "name": "ignored, the document wins", "document": doc })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{project}");
+    assert_eq!(project["id"], id);
+    assert_eq!(project["version"], 1, "first document saved as version 1");
+    assert_eq!(project["name"], "Imported");
+    assert_eq!(project["thumbnail"], "data:image/png;base64,AAAA");
+
+    let (_, _, list) = send(&app, "GET", "/api/projects", None).await;
+    assert_eq!(list[0]["thumbnail"], "data:image/png;base64,AAAA");
+
+    // Saving continues from version 1.
+    let (status, _, saved) = send(
+        &app,
+        "PUT",
+        &format!("/api/projects/{id}/document"),
+        Some(json!({ "baseVersion": 1, "document": doc })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["version"], 2);
+}
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn create_rejects_taken_ids_and_mismatched_documents(pool: PgPool) {
+    let app = dev_app(pool).await;
+    let id = "6f1c2b8e-4d3a-4b7e-9f10-2a3b4c5d6e7f";
+    let body = json!({ "id": id, "name": "First" });
+    assert_eq!(
+        send(&app, "POST", "/api/projects", Some(body.clone()))
+            .await
+            .0,
+        StatusCode::CREATED
+    );
+
+    let (status, _, problem) = send(&app, "POST", "/api/projects", Some(body)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(problem["code"], "already_exists");
+
+    // A document must belong to the project being created; nothing is created otherwise.
+    let other = "0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d";
+    let (status, _, problem) = send(
+        &app,
+        "POST",
+        "/api/projects",
+        Some(json!({ "id": other, "name": "x", "document": document_for(id, "x") })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(problem["issues"][0]["path"], "/document/metadata/id");
+    let (status, _, _) = send(&app, "GET", &format!("/api/projects/{other}"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn delete_project(pool: PgPool) {
+    let app = dev_app(pool).await;
+    let id = create(&app, "Temporary").await;
+    let uri = format!("/api/projects/{id}");
+
+    let (status, _, body) = send(&app, "DELETE", &uri, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(body, Value::Null);
+    assert_eq!(send(&app, "GET", &uri, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        send(&app, "DELETE", &uri, None).await.0,
+        StatusCode::NOT_FOUND
+    );
+}

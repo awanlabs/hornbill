@@ -36,8 +36,9 @@ export interface paths {
         get: operations["listProjects"];
         put?: never;
         /**
-         * Create an empty project. Save its first document with `PUT
-         *     /projects/{id}/document` and `baseVersion: 0`.
+         * Create a project, optionally with its first document.
+         * @description Without `document`, the project starts at version 0 and the first save
+         *     uses `baseVersion: 0`. With `document`, it is saved as version 1.
          */
         post: operations["createProject"];
         delete?: never;
@@ -57,7 +58,8 @@ export interface paths {
         get: operations["getProject"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a project and its document history. */
+        delete: operations["deleteProject"];
         options?: never;
         head?: never;
         patch?: never;
@@ -137,6 +139,8 @@ export interface components {
         /** @enum {string} */
         ComponentStatus: "up" | "down";
         CreateProjectRequest: {
+            document?: components["schemas"]["ProjectDocument"] | null;
+            id?: components["schemas"]["ProjectId"] | null;
             name: string;
         };
         Effect: {
@@ -275,6 +279,8 @@ export interface components {
             fps?: components["schemas"]["FrameRate"] | null;
             id: components["schemas"]["ProjectId"];
             name: string;
+            /** @description Preview image (currently a data URL) from the latest document. */
+            thumbnail?: string | null;
             /** Format: date-time */
             updatedAt: string;
             /**
@@ -495,6 +501,15 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The id is already taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -524,6 +539,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectDetail"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {
