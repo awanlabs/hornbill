@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+#
+# One image for every Rust role. HORNBILL_ROLE=server|media|render picks the
+# binary (see entrypoint.sh). The ml worker (Python) has its own image.
+#
+#   docker build -f deploy/Dockerfile -t hornbill .
+
+FROM rust:1.100-bookworm AS chef
+RUN cargo install cargo-chef --locked
+WORKDIR /src
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /src/recipe.json recipe.json
+# Cache dependency builds separately from source changes.
+RUN cargo chef cook --release --recipe-path recipe.json \
+    --package hornbill-server --package hornbill-media --package hornbill-render
+COPY . .
+# Queries are checked against the committed .sqlx cache; no database needed.
+ENV SQLX_OFFLINE=true
+RUN cargo build --release --locked \
+    --package hornbill-server --package hornbill-media --package hornbill-render
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tini \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --uid 10001 --home-dir /data hornbill \
+    && mkdir -p /data && chown hornbill:hornbill /data
+COPY --from=builder /src/target/release/hornbill-server /src/target/release/hornbill-media /src/target/release/hornbill-render /usr/local/bin/
+COPY deploy/entrypoint.sh /usr/local/bin/hornbill-entrypoint
+
+USER hornbill
+ENV HORNBILL_STORAGE_ROOT=/data \
+    HORNBILL_BIND=0.0.0.0:3283 \
+    HORNBILL_LOG_FORMAT=json
+VOLUME ["/data"]
+EXPOSE 3283
+ENTRYPOINT ["tini", "--", "hornbill-entrypoint"]

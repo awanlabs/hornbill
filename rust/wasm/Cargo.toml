@@ -1,0 +1,38 @@
+[package]
+name = "hornbill-wasm"
+version = "0.2.10"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "Shared video editor logic compiled to WebAssembly"
+
+[lib]
+path = "src/wasm.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bridge = { workspace = true }
+compositor = { workspace = true }
+console_error_panic_hook = "0.1.7"
+effects = { workspace = true }
+gpu = { workspace = true, features = ["wasm"] }
+js-sys = "0.3.93"
+masks = { workspace = true }
+num-traits = { workspace = true }
+serde = { workspace = true }
+serde-wasm-bindgen = "0.6.5"
+time = { workspace = true, features = ["wasm"] }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = "0.4.66"
+web-sys = { version = "0.3.93", features = ["OffscreenCanvas", "HtmlCanvasElement", "CanvasRenderingContext2d", "Document", "Window", "Performance"] }
+
+[features]
+default = ["wasm"]
+wasm = []
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"
+# These dependencies are used only when targeting wasm32.
+unused_dependencies = "allow"

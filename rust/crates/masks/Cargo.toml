@@ -1,0 +1,20 @@
+[package]
+name = "hornbill-masks"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+path = "src/masks.rs"
+crate-type = ["rlib"]
+
+[dependencies]
+bytemuck = { workspace = true }
+gpu = { workspace = true }
+wgpu = { workspace = true }
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"

@@ -1,0 +1,18 @@
+[package]
+name = "hornbill-config"
+version = "0.1.0"
+description = "Environment configuration and tracing setup for Hornbill binaries."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hornbill-core = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,105 @@
+# CI: every job runs scripts from tests/checks/ through tests/run.sh, so the
+# same checks run locally with `tests/run.sh <check>`.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # sqlx queries are checked against the committed .sqlx cache.
+  SQLX_OFFLINE: "true"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          js: "true"
+      - name: rustfmt, clippy, ESLint (ratcheted), branding
+        run: tests/run.sh --strict rust-fmt rust-clippy web-lint brand
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          js: "true"
+      - name: Rust workspace (offline), web + SDK typecheck, web production build
+        run: tests/run.sh --strict rust-build web-typecheck sdk-typecheck web-build
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hornbill
+          POSTGRES_PASSWORD: hornbill
+          POSTGRES_DB: hornbill
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hornbill"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # sqlx::test creates a fresh database per test on this server.
+      DATABASE_URL: postgres://hornbill:hornbill@localhost:5432/hornbill
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          js: "true"
+      - name: Install sqlx-cli
+        run: cargo install sqlx-cli --version 0.9.1 --no-default-features --features postgres,rustls --locked
+      - name: Rust tests, sqlx cache, web tests (ratcheted), OpenAPI freshness
+        run: tests/run.sh --strict rust-test sqlx-cache web-test openapi-fresh
+
+  licenses:
+    name: Licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo-deny (licenses, sources, bans)
+        run: tests/run.sh --strict licenses
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image and check the entrypoint
+        run: tests/run.sh --strict docker-build
+
+  # Single required status for branch protection.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [lint, build, test, licenses, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs succeeded
+        run: |
+          results='${{ join(needs.*.result, ' ') }}'
+          echo "job results: $results"
+          for r in $results; do [ "$r" = "success" ] || exit 1; done

@@ -1,0 +1,45 @@
+[package]
+name = "hornbill-server"
+version = "0.1.0"
+description = "Hornbill HTTP API (axum). Source of the OpenAPI spec."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+default-run = "hornbill-server"
+
+[[bin]]
+name = "hornbill-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "openapi"
+path = "src/bin/openapi.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true, features = ["macros"] }
+chrono = { workspace = true }
+hornbill-config = { workspace = true }
+hornbill-core = { workspace = true, features = ["openapi", "sqlx"] }
+hornbill-db = { workspace = true }
+hornbill-queue = { workspace = true }
+hornbill-storage = { workspace = true }
+hornbill-timeline = { workspace = true, features = ["openapi"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+utoipa-axum = { workspace = true }
+utoipa-scalar = { workspace = true }
+
+[dev-dependencies]
+http-body-util = { workspace = true }
+tower = { workspace = true }
+
+[lints]
+workspace = true

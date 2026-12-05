@@ -1,0 +1,13 @@
+Hornbill
+Copyright 2026 The Hornbill Authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software from OpenCut
+(https://github.com/opencut-app/opencut-classic), licensed under the MIT
+License. The original MIT license text is reproduced in
+LICENSES/MIT-OpenCut.txt.
+
+Third-party dependencies are distributed under their own licenses.
+Notably, mediabunny is licensed under MPL-2.0 and its files are used
+unmodified.

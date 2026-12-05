@@ -1,0 +1,23 @@
+[package]
+name = "hornbill-timeline"
+version = "0.1.0"
+description = "The Hornbill project document (timeline) model. Single source for server, workers and generated SDKs."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+openapi = ["dep:utoipa"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+utoipa = { workspace = true, optional = true }
+
+[lints]
+workspace = true

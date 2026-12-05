@@ -1,0 +1,33 @@
+[package]
+name = "hornbill-media"
+version = "0.1.0"
+description = "Hornbill media worker: probe, proxies, thumbnails, waveforms (CPU)."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hornbill-media"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+hornbill-config = { workspace = true }
+hornbill-core = { workspace = true }
+hornbill-db = { workspace = true }
+hornbill-queue = { workspace = true }
+hornbill-storage = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+sqlx = { workspace = true }
+
+[lints]
+workspace = true

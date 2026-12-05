@@ -1,0 +1,84 @@
+<p align="center">
+  <img src="web/public/logos/hornbill/logo-512.png" alt="Hornbill" width="120" />
+</p>
+
+<h1 align="center">Hornbill</h1>
+
+<p align="center">High performance self-hosted video editing, made simple.</p>
+
+> [!WARNING]
+> Hornbill is in early development. Expect breaking changes, and don't rely on it
+> as the only copy of your videos.
+
+Hornbill turns a home server into a video studio for everyone in the house.
+Upload clips from any device, trim them, add captions automatically, and export
+a finished video. The heavy work (captions, rendering) runs on your server's
+GPU, so it is fast even on a phone or an old laptop. When the server is busy,
+the browser takes over. Your videos stay on hardware you control.
+
+## Features
+
+| Feature                                                                       | Status |
+| ----------------------------------------------------------------------------- | ------ |
+| Timeline editor in the browser: trim, arrange, text, stickers, effects, masks | ✅     |
+| Automatic captions in the browser (Whisper), SRT/ASS import and export        | ✅     |
+| Caption style presets                                                         | 🗓️     |
+| Export in the browser (WebCodecs)                                             | ✅     |
+| Projects saved on the server, with version history                            | 🚧     |
+| Resumable uploads for large phone videos                                      | 🗓️     |
+| Lightweight edit proxies, so previews stay smooth                             | 🗓️     |
+| GPU captions on the server (Whisper; English)                                 | 🗓️     |
+| GPU export on the server (NVENC), with automatic browser fallback             | 🗓️     |
+| Accounts with single sign-on (OIDC) and API keys                              | 🗓️     |
+| Mobile app: upload, one-tap captions, export, share                           | 🗓️     |
+
+✅ available · 🚧 in progress · 🗓️ planned
+
+## Repository layout
+
+| Path        | What                                                                                 | Language      |
+| ----------- | ------------------------------------------------------------------------------------ | ------------- |
+| `web/`      | Editor UI (Next.js), forked from OpenCut                                             | TypeScript    |
+| `rust/`     | Compositor, effects, masks, time crates + WASM bindings (forked from OpenCut)        | Rust          |
+| `server/`   | API server (axum + sqlx), source of the OpenAPI spec                                 | Rust          |
+| `workers/`  | Background workers: `media` (probe, proxies), `render` (GPU export), `ml` (captions) | Rust / Python |
+| `crates/`   | Shared Rust crates: domain, timeline model, db, job queue, storage                   | Rust          |
+| `open-api/` | Generated OpenAPI spec and SDKs                                                      | JSON / TS     |
+| `deploy/`   | Docker Compose and (later) Kubernetes manifests                                      |               |
+| `docs/`     | Architecture docs and decision records                                               |               |
+
+See [`docs/`](docs/README.md) for the architecture, decisions and roadmap.
+
+## Getting started
+
+Prerequisites: [Rust](https://rustup.rs), [wasm-pack](https://rustwasm.github.io/wasm-pack/),
+[Bun](https://bun.sh) and Docker.
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d db redis serverless-redis-http
+
+# Editor (http://localhost:3000)
+cp web/.env.example web/.env.local
+bun run build:wasm   # builds rust/wasm -> hornbill-wasm package
+bun install
+bun dev:web
+
+# API (http://localhost:3283/api/docs) and media worker
+export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
+HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server
+cargo run -p hornbill-media
+```
+
+Or run the backend in containers: `docker compose -f deploy/docker-compose.yml up -d server media`.
+
+## Contributing
+
+See [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md).
+
+## Credits and license
+
+Hornbill is licensed under the [Apache License 2.0](LICENSE).
+
+Forked from [OpenCut](https://github.com/opencut-app/opencut-classic) (MIT).
+The original MIT notice is kept in [`LICENSES/MIT-OpenCut.txt`](LICENSES/MIT-OpenCut.txt);
+see [`NOTICE`](NOTICE). Dependencies keep their own licenses.

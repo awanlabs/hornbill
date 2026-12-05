@@ -1,0 +1,42 @@
+name: Setup Hornbill toolchain
+description: Rust (from rust-toolchain.toml) with caching; optionally Bun, the WASM package and JS dependencies.
+
+inputs:
+  js:
+    description: Also install Bun, build rust/wasm and run bun install (needed by any web/SDK check).
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust toolchain (rust-toolchain.toml)
+      shell: bash
+      run: rustup show active-toolchain || rustup toolchain install
+
+    - uses: Swatinem/rust-cache@v2
+
+    - if: inputs.js == 'true'
+      uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
+      with:
+        bun-version: 1.4.5
+
+    - if: inputs.js == 'true'
+      uses: jetli/wasm-pack-action@v0.4.0
+      with:
+        version: v0.15.1
+
+    - if: inputs.js == 'true'
+      name: Build WASM package (bun resolves it as a workspace)
+      shell: bash
+      run: wasm-pack build rust/wasm --target bundler --out-dir pkg
+
+    - if: inputs.js == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.bun/install/cache
+        key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+
+    - if: inputs.js == 'true'
+      name: Install JS dependencies
+      shell: bash
+      run: bun install --frozen-lockfile

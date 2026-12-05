@@ -1,0 +1,75 @@
+# CLAUDE.md
+
+Context for AI agents working in this repo. Humans: see README.md and
+`.github/CONTRIBUTING.md`.
+
+## What this is
+
+Hornbill: self-hosted video editor. Immich-style monorepo. The server is the
+source of truth; clients use the generated SDK. Forked from OpenCut (MIT); our
+code is Apache-2.0. Keep `NOTICE` and `LICENSES/MIT-OpenCut.txt`, and never
+reintroduce OpenCut branding.
+
+## Layout
+
+| Path | Lang | Notes |
+|---|---|---|
+| `server/` | Rust | axum API, `routes/*` + `error.rs` + `auth.rs`; bin `openapi` prints the spec |
+| `workers/media`, `workers/render` | Rust | `JobHandler` impls run by `hornbill_queue::Worker` |
+| `workers/ml` | Python | planned; claims jobs with the SQL in `docs/architecture/03_job_queue.md` |
+| `crates/hornbill-core` | Rust | ids, `JobKind`, `WorkerRole`, job payloads (pure) |
+| `crates/hornbill-timeline` | Rust | project document model (= web `SerializedProject` v31), validation (pure) |
+| `crates/hornbill-db` | Rust | pool, `migrations/`, repositories (`impl PgExecutor`) |
+| `crates/hornbill-queue` | Rust | Postgres queue + worker runtime |
+| `crates/hornbill-storage` | Rust | `RelPath`, `content_path`, `Storage`/`LocalFs` |
+| `crates/hornbill-config` | Rust | env config, tracing, shutdown signal |
+| `rust/` | Rust | OpenCut compositor crates (`hornbill-*` packages, short dep keys) + `rust/wasm` |
+| `web/` | TS | Next.js editor; uses `hornbill-wasm` (local) and `@hornbill/sdk` |
+| `open-api/` | | generated spec + `typescript-sdk`; `bin/generate.sh` |
+| `deploy/` | | `Dockerfile` (all Rust bins), `entrypoint.sh`, `docker-compose.yml` |
+| `docs/` | | architecture, ADRs, guardrails |
+
+## Commands
+
+```bash
+# Postgres for tests/dev (server DB "hornbill", web DB "hornbill_web")
+docker compose -f deploy/docker-compose.yml up -d db
+export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
+
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                        # sqlx::test makes a DB per test
+cargo sqlx prepare --workspace -- --all-targets   # after any SQL change; commit .sqlx/
+open-api/bin/generate.sh                      # after any route/DTO change; commit open-api/
+
+HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # :3283, docs at /api/docs
+cargo run -p hornbill-media
+
+bun run build:wasm && bun install && bun dev:web       # editor on :3000
+(cd web && bunx tsc --noEmit -p .)
+```
+
+## Rules
+
+Read `docs/guardrails/NEVER_DO.md` and `ALWAYS_DO.md`. The essentials:
+
+- No `unwrap`/`expect`/`panic` outside tests (lint-enforced). No `unsafe`.
+- SQL only through `sqlx::query!` with binds; scope by `owner_id`.
+- Errors: 4xx for bad input, 5xx for server faults; problem+json via `ApiError`.
+  The client fallback policy depends on this split.
+- Shared logic goes in `crates/`; workers never depend on `server`.
+- The timeline document lives only in `hornbill-timeline`. Keep it lossless
+  (`extra`), and keep `web/src/services/storage/server-document-contract.ts`
+  compiling.
+- Never edit generated files (`open-api/hornbill-openapi.json`, `schema.d.ts`,
+  `.sqlx/`), and never edit applied migrations.
+- Check the license before adding a dependency (`cargo deny check`).
+
+## Known gaps
+
+- `bun test` in `web/`: 4 tests fail to load the wasm module under bun (this
+  was already the case upstream).
+- `bun run lint` in `web/` reports about 128 upstream lint issues (also
+  inherited).
+- `HORNBILL_AUTH_MODE` has only `none` and `dev`; OIDC and API keys are not
+  built yet.

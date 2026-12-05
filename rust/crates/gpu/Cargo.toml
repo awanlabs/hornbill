@@ -1,0 +1,24 @@
+[package]
+name = "hornbill-gpu"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+bytemuck = { workspace = true }
+thiserror = { workspace = true }
+wgpu = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+web-sys = { version = "0.3.93", features = ["Document", "Window", "HtmlCanvasElement", "CanvasRenderingContext2d", "OffscreenCanvasRenderingContext2d", "ImageData"] }
+
+[features]
+default = []
+wasm = ["wgpu/webgl"]
+
+[lints.cargo]
+# OpenCut-derived crate: not yet held to [workspace.lints] (see docs/guardrails).
+missing_lints_inheritance = "allow"

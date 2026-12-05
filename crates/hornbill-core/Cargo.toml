@@ -1,0 +1,29 @@
+[package]
+name = "hornbill-core"
+version = "0.1.0"
+description = "Hornbill domain types: IDs, job kinds, worker roles. Pure: no I/O."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+# Derive utoipa::ToSchema for API-facing types.
+openapi = ["dep:utoipa"]
+# Derive sqlx::Type so IDs/enums bind directly in queries (type-only, no I/O).
+sqlx = ["dep:sqlx"]
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+sqlx = { workspace = true, optional = true }
+utoipa = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,213 @@
+{
+  "metadata": {
+    "id": "0193a5f2-7c1e-7d40-9b8a-3f2e1d0c9b8a",
+    "name": "Family trip",
+    "duration": 1200000,
+    "createdAt": "2026-11-30T09:15:00.000Z",
+    "updatedAt": "2026-12-01T18:42:10.512Z"
+  },
+  "scenes": [
+    {
+      "id": "scene-main",
+      "name": "Main scene",
+      "isMain": true,
+      "tracks": {
+        "overlay": [
+          {
+            "id": "track-text-1",
+            "name": "Text",
+            "type": "text",
+            "hidden": false,
+            "elements": [
+              {
+                "id": "el-title",
+                "name": "Title",
+                "type": "text",
+                "duration": 360000,
+                "startTime": 0,
+                "trimStart": 0,
+                "trimEnd": 0,
+                "params": {
+                  "content": "Langkawi 2026",
+                  "fontFamily": "Inter",
+                  "fontSize": 72,
+                  "fontWeight": "bold",
+                  "color": "#ffffff",
+                  "textAlign": "center",
+                  "background.enabled": true,
+                  "background.color": "#00000080",
+                  "transform.positionX": 0,
+                  "transform.positionY": -320.5,
+                  "opacity": 1
+                },
+                "animations": {
+                  "opacity": {
+                    "kind": "scalar",
+                    "keyframes": [
+                      { "id": "kf-1", "time": 0, "value": 0, "interpolation": "linear" },
+                      { "id": "kf-2", "time": 60000, "value": 1, "interpolation": "linear" }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "track-graphic-1",
+            "name": "Graphics",
+            "type": "graphic",
+            "hidden": false,
+            "elements": [
+              {
+                "id": "el-sticker",
+                "name": "Sun",
+                "type": "sticker",
+                "stickerId": "iconify:noto:sun",
+                "intrinsicWidth": 128,
+                "intrinsicHeight": 128,
+                "duration": 240000,
+                "startTime": 120000,
+                "trimStart": 0,
+                "trimEnd": 0,
+                "params": { "transform.scaleX": 0.5, "transform.scaleY": 0.5 }
+              },
+              {
+                "id": "el-shape",
+                "name": "Rectangle",
+                "type": "graphic",
+                "definitionId": "rectangle",
+                "duration": 240000,
+                "startTime": 480000,
+                "trimStart": 0,
+                "trimEnd": 0,
+                "params": { "fill": "#ff8800", "cornerRadius": 12 }
+              }
+            ]
+          },
+          {
+            "id": "track-effect-1",
+            "name": "Effects",
+            "type": "effect",
+            "hidden": false,
+            "elements": [
+              {
+                "id": "el-blur",
+                "name": "Blur",
+                "type": "effect",
+                "effectType": "blur",
+                "duration": 120000,
+                "startTime": 600000,
+                "trimStart": 0,
+                "trimEnd": 0,
+                "params": { "intensity": 8 }
+              }
+            ]
+          }
+        ],
+        "main": {
+          "id": "track-main",
+          "name": "Main",
+          "type": "video",
+          "muted": false,
+          "hidden": false,
+          "elements": [
+            {
+              "id": "el-clip-1",
+              "name": "beach.mp4",
+              "type": "video",
+              "mediaId": "media-beach",
+              "duration": 720000,
+              "startTime": 0,
+              "trimStart": 120000,
+              "trimEnd": 0,
+              "sourceDuration": 840000,
+              "isSourceAudioEnabled": true,
+              "retime": { "rate": 1.5, "maintainPitch": true },
+              "params": { "volume": 0.8, "blendMode": "normal" },
+              "effects": [
+                { "id": "fx-1", "type": "brightness", "params": { "amount": 0.2 }, "enabled": true }
+              ],
+              "masks": [
+                {
+                  "id": "mask-1",
+                  "type": "freeform",
+                  "params": {
+                    "feather": 0,
+                    "inverted": false,
+                    "strokeColor": "#ffffff",
+                    "strokeWidth": 0,
+                    "strokeAlign": "center",
+                    "path": [{ "id": "p1", "x": 0, "y": 0, "inX": 0, "inY": 0, "outX": 0, "outY": 0 }],
+                    "closed": true
+                  }
+                }
+              ]
+            },
+            {
+              "id": "el-photo-1",
+              "name": "sunset.jpg",
+              "type": "image",
+              "mediaId": "media-sunset",
+              "duration": 480000,
+              "startTime": 720000,
+              "trimStart": 0,
+              "trimEnd": 0,
+              "params": {}
+            }
+          ]
+        },
+        "audio": [
+          {
+            "id": "track-audio-1",
+            "name": "Audio",
+            "type": "audio",
+            "muted": false,
+            "elements": [
+              {
+                "id": "el-voice",
+                "name": "voiceover.m4a",
+                "type": "audio",
+                "sourceType": "upload",
+                "mediaId": "media-voice",
+                "duration": 600000,
+                "startTime": 0,
+                "trimStart": 0,
+                "trimEnd": 0,
+                "params": { "volume": 1 }
+              },
+              {
+                "id": "el-music",
+                "name": "Ukulele",
+                "type": "audio",
+                "sourceType": "library",
+                "sourceUrl": "https://cdn.freesound.org/previews/123/123456_lq.mp3",
+                "duration": 1200000,
+                "startTime": 0,
+                "trimStart": 0,
+                "trimEnd": 0,
+                "params": { "volume": 0.3, "muted": false }
+              }
+            ]
+          }
+        ]
+      },
+      "bookmarks": [
+        { "time": 360000, "note": "cut here", "color": "#ff0000" },
+        { "time": 720000, "duration": 120000 }
+      ],
+      "createdAt": "2026-11-30T09:15:00.000Z",
+      "updatedAt": "2026-12-01T18:42:10.512Z"
+    }
+  ],
+  "currentSceneId": "scene-main",
+  "settings": {
+    "fps": { "numerator": 30000, "denominator": 1001 },
+    "canvasSize": { "width": 1920, "height": 1080 },
+    "canvasSizeMode": "preset",
+    "lastCustomCanvasSize": null,
+    "background": { "type": "color", "color": "#000000" }
+  },
+  "version": 31,
+  "timelineViewState": { "zoomLevel": 1.25, "scrollLeft": 0, "playheadTime": 360000 },
+  "futureEditorField": { "addedBy": "a newer web client" }
+}

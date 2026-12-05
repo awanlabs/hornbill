@@ -1,0 +1,75 @@
+name: Bug report
+description: Something is not working as expected
+title: "[BUG] "
+labels: bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first. For security problems, do **not** open an issue; see SECURITY.md.
+  - type: textarea
+    id: describe-bug
+    attributes:
+      label: Describe bug
+      description: What happened, and what did you expect to happen instead?
+      placeholder: |
+        What happened: Export stops at 90% and the page shows "Server busy".
+        Expected: The export finishes, or falls back to exporting on my device.
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that reproduces the bug.
+      placeholder: |
+        1. Upload a clip
+        2. Add auto-captions
+        3. Click Export
+        4. See error
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      description: Where does the bug show up? Pick your best guess.
+      options:
+        - Web editor
+        - Uploads / media processing
+        - Captions
+        - Export / rendering
+        - API server
+        - Deployment (Docker / Kubernetes)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: recurrence
+    attributes:
+      label: How often does it happen?
+      options:
+        - Always
+        - Usually
+        - Sometimes
+        - Rarely
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Hornbill version or commit, how you run it, and your device/browser.
+      placeholder: e.g. commit abc1234, docker compose, macOS 15 + Chrome 141
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: |
+        Server or worker logs, browser console errors, screenshots or recordings.
+        The response's `x-request-id` header helps us find matching server logs.
+      render: shell
+    validations:
+      required: false

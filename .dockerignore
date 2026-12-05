@@ -1,0 +1,20 @@
+node_modules
+.next
+.git
+.gitignore
+*.md
+.env*
+!.env.example
+.cursor
+.vscode
+diffs
+docs
+agent-transcripts
+mcps
+terminals
+web/.font-cache
+
+# Rust
+target
+rust/wasm/pkg
+.sqlx/*.tmp
