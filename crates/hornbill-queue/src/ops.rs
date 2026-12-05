@@ -38,6 +38,17 @@ impl Default for EnqueueOptions {
     }
 }
 
+impl EnqueueOptions {
+    /// Defaults with the kind's priority (see [`JobKind::default_priority`]).
+    #[must_use]
+    pub fn for_kind(kind: JobKind) -> Self {
+        Self {
+            priority: kind.default_priority(),
+            ..Self::default()
+        }
+    }
+}
+
 /// A job a worker has claimed and now holds a lease on.
 #[derive(Debug, Clone)]
 pub struct ClaimedJob {

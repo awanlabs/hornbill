@@ -15,6 +15,12 @@ out="$(docker run --rm -e HORNBILL_ROLE=nope hornbill:test 2>&1 || true)"
 echo "$out"
 echo "$out" | grep -q "unknown HORNBILL_ROLE" || fail "entrypoint did not reject an unknown role"
 
+step "ffmpeg and ffprobe are installed for the media worker"
+for tool in ffmpeg ffprobe; do
+  docker run --rm --entrypoint "$tool" hornbill:test -version >/dev/null \
+    || fail "$tool is missing from the image"
+done
+
 step "each role's binary is present and runs"
 for role in server media render; do
   out="$(docker run --rm --entrypoint "hornbill-$role" -e HORNBILL_ROLE="$role" hornbill:test 2>&1 || true)"

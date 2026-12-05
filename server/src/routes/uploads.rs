@@ -496,7 +496,7 @@ async fn finalize(
             hornbill_queue::enqueue_payload(
                 &mut tx,
                 &MediaProbe { asset_id },
-                &EnqueueOptions::default(),
+                &EnqueueOptions::for_kind(hornbill_core::JobKind::MediaProbe),
             )
             .await
             .map_err(|err| ApiError::internal(&err))?;

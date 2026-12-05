@@ -483,3 +483,68 @@ async fn uploads_and_assets_are_owner_scoped(pool: PgPool) {
         StatusCode::NOT_FOUND
     );
 }
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn derived_files_are_served_once_produced(pool: PgPool) {
+    let h = harness(pool.clone()).await;
+    let asset_id = upload(&h.app, &video_bytes(2000), "clip.mp4", "video/mp4", 2000).await;
+    let url = format!("/api/assets/{asset_id}/files/thumbnail");
+
+    // Not produced yet, and unknown kinds, are 404.
+    assert_eq!(
+        send(&h.app, Request::get(&url).body(Body::empty()).unwrap())
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    let bogus = format!("/api/assets/{asset_id}/files/secrets");
+    assert_eq!(
+        send(&h.app, Request::get(&bogus).body(Body::empty()).unwrap())
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+
+    // What the media worker does when it finishes a thumbnail.
+    let rel = format!("derived/{asset_id}/thumbnail.jpg");
+    std::fs::create_dir_all(h.root.path().join(format!("derived/{asset_id}"))).unwrap();
+    std::fs::write(h.root.path().join(&rel), b"jpeg bytes").unwrap();
+    let id: hornbill_core::AssetId = asset_id.parse().unwrap();
+    hornbill_db::assets::upsert_file(
+        &pool,
+        &hornbill_db::assets::NewAssetFile {
+            asset_id: id,
+            kind: "thumbnail",
+            path: &rel,
+            mime: "image/jpeg",
+            size_bytes: 10,
+            width: Some(203),
+            height: Some(360),
+        },
+    )
+    .await
+    .unwrap();
+
+    let file = send(&h.app, Request::get(&url).body(Body::empty()).unwrap()).await;
+    assert_eq!(file.status, StatusCode::OK);
+    assert_eq!(file.body, b"jpeg bytes");
+    assert_eq!(file.header("content-type"), Some("image/jpeg"));
+    let detail = send(
+        &h.app,
+        Request::get(format!("/api/assets/{asset_id}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(detail.json()["files"][0]["kind"], "thumbnail");
+
+    // Deleting the asset removes derived files too.
+    send(
+        &h.app,
+        Request::delete(format!("/api/assets/{asset_id}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert!(!h.root.path().join(&rel).exists());
+}

@@ -23,6 +23,26 @@ impl JobPayload for MediaProbe {
     const KIND: JobKind = JobKind::MediaProbe;
 }
 
+/// Generate a poster-frame thumbnail for a video or image asset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MediaThumbnail {
+    pub asset_id: AssetId,
+}
+
+impl JobPayload for MediaThumbnail {
+    const KIND: JobKind = JobKind::MediaThumbnail;
+}
+
+/// Compute waveform peaks for an asset with audio.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MediaWaveform {
+    pub asset_id: AssetId,
+}
+
+impl JobPayload for MediaWaveform {
+    const KIND: JobKind = JobKind::MediaWaveform;
+}
+
 /// Generate an edit proxy (540p/720p) for an asset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MediaProxy {

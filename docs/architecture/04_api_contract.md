@@ -88,6 +88,7 @@ path up front ([06 Client fallback](06_client_fallback.md)). `gpu` reports
 | GET | `/api/assets` | your uploaded media, newest first |
 | GET | `/api/assets/{id}` | metadata + derived files |
 | GET | `/api/assets/{id}/original` | the file; supports `Range` |
+| GET | `/api/assets/{id}/files/{kind}` | derived file (`proxy`, `thumbnail`, `waveform`); `Range`; 404 until produced |
 | DELETE | `/api/assets/{id}` | removes the asset and its bytes |
 
 Uploads use the [tus 1.0.0](https://tus.io/protocols/resumable-upload)

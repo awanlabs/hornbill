@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO asset_files (asset_id, kind, path, mime, size_bytes, width, height)\n        SELECT $1, $2, $3, $4, $5, $6, $7\n        WHERE EXISTS (SELECT 1 FROM assets WHERE id = $1)\n        ON CONFLICT (asset_id, kind) DO UPDATE\n        SET path = EXCLUDED.path, mime = EXCLUDED.mime, size_bytes = EXCLUDED.size_bytes,\n            width = EXCLUDED.width, height = EXCLUDED.height, created_at = now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f0c8ae7df840399de5ea72c57da6daad70ac37d002ba76703f20a56ad69a0dab"
+}
