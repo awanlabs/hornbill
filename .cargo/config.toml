@@ -1,0 +1,9 @@
+[env]
+# Check sqlx queries against the committed .sqlx cache by default, so plain
+# `cargo build` / `cargo run` never needs a database (a fresh database has no
+# tables until the server runs its migrations at startup).
+#
+# This does not override a value already set in the environment: use
+# `SQLX_OFFLINE=false cargo ...` to check against DATABASE_URL instead.
+# `cargo sqlx prepare` talks to the database regardless.
+SQLX_OFFLINE = "true"

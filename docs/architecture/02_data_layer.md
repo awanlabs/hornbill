@@ -162,8 +162,11 @@ let outcome = projects::save_document(&mut tx, user, id, base, &doc, &summary).a
 tx.commit().await?;
 ```
 
-Queries use `sqlx::query!` and are checked at compile time against the committed
-`.sqlx/` cache (`SQLX_OFFLINE=true`) or a live `DATABASE_URL`. After changing SQL:
+Queries use `sqlx::query!` and are checked at compile time. By default
+(`.cargo/config.toml` sets `SQLX_OFFLINE=true`) they are checked against the
+committed `.sqlx/` cache, so building never needs a database. Set
+`SQLX_OFFLINE=false` to check against `DATABASE_URL` instead. After changing SQL,
+refresh the cache (this always talks to the database):
 
 ```bash
 cargo sqlx prepare --workspace -- --all-targets
