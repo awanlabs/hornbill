@@ -33,6 +33,8 @@ pub use state::{AppState, Auth};
         description = "API for Hornbill, a self-hosted video editor. Generated from the server code; do not edit by hand.",
         license(name = "Apache-2.0", identifier = "Apache-2.0"),
     ),
+    // Types used only as path parameters are not collected automatically.
+    components(schemas(hornbill_core::UploadId)),
     tags(
         (name = "server", description = "Server status"),
         (name = "projects", description = "Projects and their timeline documents"),

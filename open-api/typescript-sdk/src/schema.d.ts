@@ -4,6 +4,64 @@
  */
 
 export interface paths {
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List your uploaded media, newest first. */
+        get: operations["listAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset and its derived files. */
+        get: operations["getAsset"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an asset, its derived files and its bytes. Projects that still
+         *     reference it will show it as missing.
+         */
+        delete: operations["deleteAsset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download (or stream) the original file. Supports `Range` requests, so
+         *     video players can seek.
+         */
+        get: operations["downloadAssetOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -87,10 +145,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a resumable upload (tus creation).
+         * @description Send `Upload-Length` and `Upload-Metadata` with base64 `filename` and
+         *     `filetype` (a video, image or audio MIME type). The `Location` response
+         *     header is relative to this endpoint (`uploads/{id}`).
+         */
+        post: operations["createUpload"];
+        delete?: never;
+        /** Discover the server's tus capabilities. */
+        options: operations["uploadOptions"];
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an upload and discard its bytes (tus termination). */
+        delete: operations["terminateUpload"];
+        options?: never;
+        /** Where an upload is (tus HEAD): `Upload-Offset` says where to resume. */
+        head: operations["getUploadOffset"];
+        /**
+         * Append bytes (tus PATCH). `Upload-Offset` must equal the server's offset.
+         *     The request that completes the upload creates the asset; its id comes
+         *     back in `Hornbill-Asset-Id`. An empty PATCH at the final offset retries a
+         *     failed completion.
+         */
+        patch: operations["appendUpload"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AssetDetail: {
+            asset: components["schemas"]["AssetSummary"];
+            files: components["schemas"]["AssetFile"][];
+        };
+        /** @description A file derived from an original by the media worker. */
+        AssetFile: {
+            /** Format: int32 */
+            height?: number | null;
+            /** @description `proxy`, `thumbnail`, `waveform` or `filmstrip`. */
+            kind: string;
+            mime: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int32 */
+            width?: number | null;
+        };
+        /**
+         * Format: uuid
+         * @description An uploaded media file.
+         */
+        AssetId: string;
+        /**
+         * @description What kind of media an asset is. Derived from the upload's MIME type.
+         * @enum {string}
+         */
+        AssetKind: "video" | "image" | "audio";
+        /**
+         * @description Where an asset is in its processing lifecycle.
+         * @enum {string}
+         */
+        AssetStatus: "processing" | "ready" | "failed";
+        /** @description An uploaded original. Media fields are `null` until the probe job ran. */
+        AssetSummary: {
+            codec?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            durationMs?: number | null;
+            /** @description Why processing failed, when `status` is `failed`. */
+            error?: string | null;
+            filename: string;
+            fps?: components["schemas"]["FrameRate"] | null;
+            hasAudio?: boolean | null;
+            /** Format: int32 */
+            height?: number | null;
+            id: components["schemas"]["AssetId"];
+            kind: components["schemas"]["AssetKind"];
+            mime: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            status: components["schemas"]["AssetStatus"];
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            width?: number | null;
+        };
         /**
          * @description An audio clip. The editor's `UploadAudioElement | LibraryAudioElement`
          *     union is flattened here; [`crate::ProjectDocument::validate`] checks that
@@ -393,6 +554,11 @@ export interface components {
         };
         /** @enum {string} */
         TrackType: "video" | "text" | "audio" | "graphic" | "effect";
+        /**
+         * Format: uuid
+         * @description A resumable (tus) upload in progress.
+         */
+        UploadId: string;
         /** @description One problem found in a document, with a JSON-pointer-like path. */
         ValidationIssue: {
             message: string;
@@ -416,6 +582,161 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSummary"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset id */
+                id: components["schemas"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset id */
+                id: components["schemas"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    downloadAssetOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset id */
+                id: components["schemas"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description The requested byte range */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Range not satisfiable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -654,6 +975,242 @@ export interface operations {
             };
             /** @description Invalid document */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must be 1.0.0 */
+                "Tus-Resumable": string;
+                /** @description Total size in bytes */
+                "Upload-Length": number;
+                /** @description tus metadata: `filename <b64>,filetype <b64>` */
+                "Upload-Metadata": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upload created */
+            201: {
+                headers: {
+                    /** @description Upload URL, relative to this endpoint */
+                    Location?: string;
+                    /** @description When an idle upload is discarded */
+                    "Upload-Expires"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing Tus-Resumable */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Larger than Tus-Max-Size */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a video, image or audio file */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    uploadOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description tus capabilities */
+            204: {
+                headers: {
+                    /** @description Supported tus extensions */
+                    "Tus-Extension"?: string;
+                    /** @description Largest accepted upload in bytes */
+                    "Tus-Max-Size"?: number;
+                    /** @description Supported tus versions */
+                    "Tus-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    terminateUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must be 1.0.0 */
+                "Tus-Resumable": string;
+            };
+            path: {
+                /** @description Upload id */
+                id: components["schemas"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upload discarded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getUploadOffset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must be 1.0.0 */
+                "Tus-Resumable": string;
+            };
+            path: {
+                /** @description Upload id */
+                id: components["schemas"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upload state */
+            200: {
+                headers: {
+                    /** @description Present once the upload became an asset */
+                    "Hornbill-Asset-Id"?: string;
+                    "Upload-Expires"?: string;
+                    /** @description Total size */
+                    "Upload-Length"?: number;
+                    /** @description Bytes received so far */
+                    "Upload-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or expired upload */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    appendUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must be 1.0.0 */
+                "Tus-Resumable": string;
+                /** @description Offset these bytes start at */
+                "Upload-Offset": number;
+            };
+            path: {
+                /** @description Upload id */
+                id: components["schemas"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        /** @description The next bytes of the file */
+        requestBody?: {
+            content: {
+                "application/offset+octet-stream": unknown;
+            };
+        };
+        responses: {
+            /** @description Bytes stored */
+            204: {
+                headers: {
+                    /** @description Present when this request completed the upload */
+                    "Hornbill-Asset-Id"?: string;
+                    "Upload-Expires"?: string;
+                    /** @description New offset */
+                    "Upload-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Upload-Offset mismatch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Wrong Content-Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

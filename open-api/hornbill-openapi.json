@@ -2142,6 +2142,11 @@
           "effect"
         ]
       },
+      "UploadId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "A resumable (tus) upload in progress."
+      },
       "ValidationIssue": {
         "type": "object",
         "description": "One problem found in a document, with a JSON-pointer-like path.",
