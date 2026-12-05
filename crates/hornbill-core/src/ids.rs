@@ -78,6 +78,10 @@ define_id!(
     /// A background job in the queue.
     JobId
 );
+define_id!(
+    /// A resumable (tus) upload in progress.
+    UploadId
+);
 
 #[cfg(test)]
 mod tests {

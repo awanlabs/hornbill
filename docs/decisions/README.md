@@ -12,5 +12,6 @@ editing an accepted one; mark the old one *Superseded by ADR-NNN*.
 | [005](ADR-005-relative-content-addressed-storage.md) | Relative, content-addressed storage paths | Accepted |
 | [006](ADR-006-timeline-single-source.md) | Timeline document modelled once, in Rust | Accepted |
 | [007](ADR-007-separate-web-database.md) | Web legacy auth in a separate database | Accepted |
+| [008](ADR-008-tus-uploads.md) | Resumable uploads with our own minimal tus server | Accepted |
 
 Template: Context → Decision → Consequences (+ Alternatives considered).

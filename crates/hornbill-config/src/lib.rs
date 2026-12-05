@@ -7,6 +7,7 @@
 //! | `HORNBILL_STORAGE_ROOT` | `./data` | all |
 //! | `HORNBILL_BIND` | `0.0.0.0:3283` | server |
 //! | `HORNBILL_AUTH_MODE` | `none` | server |
+//! | `HORNBILL_MAX_UPLOAD_BYTES` | `21474836480` (20 GiB) | server |
 //! | `HORNBILL_WORKER_ID` | `<role>-<hostname>` | workers |
 //! | `HORNBILL_LOG_FORMAT` | `pretty` | all |
 //! | `HORNBILL_ROLE` | — | image entrypoint; checked against the binary |
@@ -20,6 +21,8 @@ use hornbill_core::WorkerRole;
 use thiserror::Error;
 
 pub const DEFAULT_BIND: &str = "0.0.0.0:3283";
+/// Largest accepted upload: 20 GiB (long 4K phone videos fit).
+pub const DEFAULT_MAX_UPLOAD_BYTES: u64 = 20 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ConfigError {
@@ -83,6 +86,7 @@ pub struct Config {
     pub auth_mode: AuthMode,
     pub worker_id: String,
     pub log_format: LogFormat,
+    pub max_upload_bytes: u64,
 }
 
 impl Config {
@@ -122,6 +126,10 @@ impl Config {
             "HORNBILL_LOG_FORMAT",
             get("HORNBILL_LOG_FORMAT").as_deref().unwrap_or("pretty"),
         )?;
+        let max_upload_bytes = match get("HORNBILL_MAX_UPLOAD_BYTES") {
+            Some(value) => parse("HORNBILL_MAX_UPLOAD_BYTES", &value)?,
+            None => DEFAULT_MAX_UPLOAD_BYTES,
+        };
         let worker_id = get("HORNBILL_WORKER_ID").unwrap_or_else(|| {
             let host = get("HOSTNAME").unwrap_or_else(|| "local".to_owned());
             format!("{role}-{host}")
@@ -135,6 +143,7 @@ impl Config {
             auth_mode,
             worker_id,
             log_format,
+            max_upload_bytes,
         })
     }
 }
@@ -222,6 +231,7 @@ mod tests {
         );
         assert_eq!(config.storage_root, PathBuf::from("./data"));
         assert_eq!(config.worker_id, "server-local");
+        assert_eq!(config.max_upload_bytes, DEFAULT_MAX_UPLOAD_BYTES);
     }
 
     #[test]

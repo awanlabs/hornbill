@@ -10,6 +10,180 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/assets": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "List your uploaded media, newest first.",
+        "operationId": "listAssets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Get an asset and its derived files.",
+        "operationId": "getAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Asset id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AssetId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Delete an asset, its derived files and its bytes. Projects that still\nreference it will show it as missing.",
+        "operationId": "deleteAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Asset id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AssetId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}/original": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Download (or stream) the original file. Supports `Range` requests, so\nvideo players can seek.",
+        "operationId": "downloadAssetOriginal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Asset id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AssetId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "The requested byte range"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Range not satisfiable"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -309,10 +483,532 @@
           }
         }
       }
+    },
+    "/api/uploads": {
+      "post": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Start a resumable upload (tus creation).",
+        "description": "Send `Upload-Length` and `Upload-Metadata` with base64 `filename` and\n`filetype` (a video, image or audio MIME type). The `Location` response\nheader is relative to this endpoint (`uploads/{id}`).",
+        "operationId": "createUpload",
+        "parameters": [
+          {
+            "name": "Tus-Resumable",
+            "in": "header",
+            "description": "Must be 1.0.0",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Upload-Length",
+            "in": "header",
+            "description": "Total size in bytes",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Upload-Metadata",
+            "in": "header",
+            "description": "tus metadata: `filename <b64>,filetype <b64>`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Upload created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Upload URL, relative to this endpoint"
+              },
+              "Upload-Expires": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "When an idle upload is discarded"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Missing Tus-Resumable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Larger than Tus-Max-Size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a video, image or audio file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "options": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Discover the server's tus capabilities.",
+        "operationId": "uploadOptions",
+        "responses": {
+          "204": {
+            "description": "tus capabilities",
+            "headers": {
+              "Tus-Extension": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Supported tus extensions"
+              },
+              "Tus-Max-Size": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Largest accepted upload in bytes"
+              },
+              "Tus-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Supported tus versions"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/uploads/{id}": {
+      "delete": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Cancel an upload and discard its bytes (tus termination).",
+        "operationId": "terminateUpload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Upload id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UploadId"
+            }
+          },
+          {
+            "name": "Tus-Resumable",
+            "in": "header",
+            "description": "Must be 1.0.0",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Upload discarded"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Where an upload is (tus HEAD): `Upload-Offset` says where to resume.",
+        "operationId": "getUploadOffset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Upload id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UploadId"
+            }
+          },
+          {
+            "name": "Tus-Resumable",
+            "in": "header",
+            "description": "Must be 1.0.0",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload state",
+            "headers": {
+              "Hornbill-Asset-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present once the upload became an asset"
+              },
+              "Upload-Expires": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Length": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "Total size"
+              },
+              "Upload-Offset": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "Bytes received so far"
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired upload"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Append bytes (tus PATCH). `Upload-Offset` must equal the server's offset.\nThe request that completes the upload creates the asset; its id comes\nback in `Hornbill-Asset-Id`. An empty PATCH at the final offset retries a\nfailed completion.",
+        "operationId": "appendUpload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Upload id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UploadId"
+            }
+          },
+          {
+            "name": "Tus-Resumable",
+            "in": "header",
+            "description": "Must be 1.0.0",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Upload-Offset",
+            "in": "header",
+            "description": "Offset these bytes start at",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The next bytes of the file",
+          "content": {
+            "application/offset+octet-stream": {}
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Bytes stored",
+            "headers": {
+              "Hornbill-Asset-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present when this request completed the upload"
+              },
+              "Upload-Expires": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "New offset"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Upload-Offset mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Wrong Content-Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssetDetail": {
+        "type": "object",
+        "required": [
+          "asset",
+          "files"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetSummary"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetFile"
+            }
+          }
+        }
+      },
+      "AssetFile": {
+        "type": "object",
+        "description": "A file derived from an original by the media worker.",
+        "required": [
+          "kind",
+          "mime",
+          "sizeBytes"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`proxy`, `thumbnail`, `waveform` or `filmstrip`."
+          },
+          "mime": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AssetId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "An uploaded media file."
+      },
+      "AssetKind": {
+        "type": "string",
+        "description": "What kind of media an asset is. Derived from the upload's MIME type.",
+        "enum": [
+          "video",
+          "image",
+          "audio"
+        ]
+      },
+      "AssetStatus": {
+        "type": "string",
+        "description": "Where an asset is in its processing lifecycle.",
+        "enum": [
+          "processing",
+          "ready",
+          "failed"
+        ]
+      },
+      "AssetSummary": {
+        "type": "object",
+        "description": "An uploaded original. Media fields are `null` until the probe job ran.",
+        "required": [
+          "id",
+          "filename",
+          "mime",
+          "kind",
+          "sizeBytes",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why processing failed, when `status` is `failed`."
+          },
+          "filename": {
+            "type": "string"
+          },
+          "fps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrameRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasAudio": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AssetId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetKind"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetStatus"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "AudioElement": {
         "allOf": [
           {
@@ -1446,6 +2142,11 @@
           "effect"
         ]
       },
+      "UploadId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "A resumable (tus) upload in progress."
+      },
       "ValidationIssue": {
         "type": "object",
         "description": "One problem found in a document, with a JSON-pointer-like path.",
@@ -1529,6 +2230,14 @@
     {
       "name": "projects",
       "description": "Projects and their timeline documents"
+    },
+    {
+      "name": "uploads",
+      "description": "Resumable uploads (tus 1.0.0)"
+    },
+    {
+      "name": "assets",
+      "description": "Uploaded media"
     }
   ]
 }

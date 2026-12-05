@@ -80,6 +80,21 @@ path up front ([06 Client fallback](06_client_fallback.md)). `gpu` reports
 | GET | `/api/projects/{id}` | `{ project, document \| null }` |
 | PUT | `/api/projects/{id}/document` | `{ baseVersion, document }` → `{ version }`; 409 / 422 |
 | DELETE | `/api/projects/{id}` | 204; 404 if not yours or missing |
+| OPTIONS | `/api/uploads` | tus capabilities (`Tus-Version`, `Tus-Extension`, `Tus-Max-Size`) |
+| POST | `/api/uploads` | start a tus upload: `Upload-Length`, `Upload-Metadata` (`filename`, `filetype`) → 201, `Location: uploads/{id}` |
+| HEAD | `/api/uploads/{id}` | `Upload-Offset` to resume from; `Hornbill-Asset-Id` once finished |
+| PATCH | `/api/uploads/{id}` | append bytes at `Upload-Offset`; the completing request returns `Hornbill-Asset-Id` |
+| DELETE | `/api/uploads/{id}` | cancel an upload |
+| GET | `/api/assets` | your uploaded media, newest first |
+| GET | `/api/assets/{id}` | metadata + derived files |
+| GET | `/api/assets/{id}/original` | the file; supports `Range` |
+| DELETE | `/api/assets/{id}` | removes the asset and its bytes |
+
+Uploads use the [tus 1.0.0](https://tus.io/protocols/resumable-upload)
+protocol ([ADR-008](../decisions/ADR-008-tus-uploads.md)), so use a tus client
+(`tus-js-client`, Uppy, TUSKit) with endpoint `…/api/uploads`, a chunk size of
+about 50 MB, and `metadata: { filename, filetype }`. Every tus response carries
+`Tus-Resumable: 1.0.0`.
 
 `document.metadata.id` must equal the project id, so documents cannot be moved
 between projects by editing JSON. Clients may choose ids so the editor keeps the
