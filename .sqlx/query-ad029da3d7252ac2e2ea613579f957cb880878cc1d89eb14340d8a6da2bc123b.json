@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE jobs\n        SET status = CASE WHEN $4 AND attempts < max_attempts\n                          THEN 'queued'::job_status ELSE 'failed'::job_status END,\n            run_after = CASE WHEN $4 AND attempts < max_attempts\n                             THEN now() + make_interval(secs => LEAST(power(2, attempts), 3600))\n                             ELSE run_after END,\n            error = $3,\n            locked_by = NULL, locked_until = NULL, updated_at = now()\n        WHERE id = $1 AND locked_by = $2 AND status = 'running'\n        RETURNING status AS \"status: JobStatus\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status: JobStatus",
+        "type_info": {
+          "Custom": {
+            "name": "job_status",
+            "kind": {
+              "Enum": [
+                "queued",
+                "running",
+                "succeeded",
+                "failed",
+                "cancelled"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ad029da3d7252ac2e2ea613579f957cb880878cc1d89eb14340d8a6da2bc123b"
+}

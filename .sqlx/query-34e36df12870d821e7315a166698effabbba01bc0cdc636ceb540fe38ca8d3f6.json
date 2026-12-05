@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE projects\n        SET version = version + 1,\n            name = $4, fps_num = $5, fps_den = $6,\n            canvas_width = $7, canvas_height = $8, duration_ticks = $9,\n            updated_at = now()\n        WHERE id = $1 AND owner_id = $2 AND version = $3\n        RETURNING version\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "34e36df12870d821e7315a166698effabbba01bc0cdc636ceb540fe38ca8d3f6"
+}

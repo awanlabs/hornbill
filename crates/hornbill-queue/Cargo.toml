@@ -1,0 +1,25 @@
+[package]
+name = "hornbill-queue"
+version = "0.1.0"
+description = "Postgres job queue (FOR UPDATE SKIP LOCKED + LISTEN/NOTIFY) and worker runtime."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+hornbill-core = { workspace = true, features = ["sqlx"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+hornbill-db = { workspace = true }
+
+[lints]
+workspace = true
