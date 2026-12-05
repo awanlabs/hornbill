@@ -1,7 +1,7 @@
 {
   "name": "hornbill",
   "license": "Apache-2.0",
-  "packageManager": "bun@1.2.18",
+  "packageManager": "bun@1.4.5",
   "workspaces": [
     "web",
     "open-api/typescript-sdk",

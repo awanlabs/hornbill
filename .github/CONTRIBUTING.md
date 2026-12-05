@@ -16,7 +16,7 @@ you write code.
 |---|---|
 | [Rust](https://rustup.rs) (version pinned by `rust-toolchain.toml`) | everything; the editor uses Rust via WASM |
 | [wasm-pack](https://rustwasm.github.io/wasm-pack/) | building `rust/wasm` for the editor |
-| [Bun](https://bun.sh) 1.2+ | `web/` and the TS SDK |
+| [Bun](https://bun.sh) 1.4.5 (pinned in `package.json`) | `web/` and the TS SDK |
 | [Docker](https://docs.docker.com/get-docker/) | Postgres (and Redis for the web app) |
 | [sqlx-cli](https://crates.io/crates/sqlx-cli) (optional) | only when you change SQL |
 
