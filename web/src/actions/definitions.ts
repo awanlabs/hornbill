@@ -1,5 +1,5 @@
 import type { ShortcutKey } from "@/actions/keybinding";
-import type { TActionWithOptionalArgs } from "./types";
+import type { TActionWithArgs, TActionWithOptionalArgs } from "./types";
 
 export type TActionCategory =
 	| "playback"
@@ -149,6 +149,25 @@ export const ACTIONS = {
 		args: { projectId: "string", assetIds: "string[]" },
 	},
 } as const satisfies Record<string, TActionBaseDefinition>;
+
+/**
+ * Actions whose args are required, so they cannot be bound to a shortcut.
+ * `satisfies` makes this fail to compile if the args map changes and this
+ * list is not updated.
+ */
+const ACTIONS_WITH_REQUIRED_ARGS = {
+	"remove-media-asset": true,
+	"remove-media-assets": true,
+} as const satisfies Record<
+	Exclude<TActionWithArgs, TActionWithOptionalArgs>,
+	true
+>;
+
+export function isActionWithOptionalArgs(
+	value: string,
+): value is TActionWithOptionalArgs {
+	return Object.hasOwn(ACTIONS, value) && !Object.hasOwn(ACTIONS_WITH_REQUIRED_ARGS, value);
+}
 
 export type TAction = keyof typeof ACTIONS;
 
