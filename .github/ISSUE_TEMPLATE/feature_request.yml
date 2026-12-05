@@ -1,42 +1,55 @@
 name: Feature request
-description: Suggest an idea for Hornbill
+description: Suggest a change or new feature for Hornbill
 title: "[FEATURE] "
 labels: enhancement
 body:
   - type: markdown
     attributes:
-      value: Please make sure that no duplicated issues has already been delivered.
+      value: |
+        Please search existing issues first to avoid duplicates.
+        A clear rationale and scope help us decide quickly and review the eventual PR.
   - type: textarea
-    id: problem
+    id: rationale
     attributes:
-      label: Problem
-      placeholder: Is your feature request related to a problem? Please describe.
-      description: A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+      label: Rationale for changes
+      description: Why is this needed? What problem does it solve, and who benefits?
+      placeholder: e.g. When exporting long videos on my phone, I can't tell how much time is left, so...
     validations:
       required: true
   - type: textarea
-    id: solution
+    id: changes
     attributes:
-      label: Solution
-      placeholder: Describe the solution you'd like.
-      description: A clear and concise description of what you want to happen.
+      label: What changes should this include?
+      description: Describe the proposed behaviour or changes. Mention the areas affected (web editor, API server, workers, deployment) if you know them.
+      placeholder: |
+        - Show export progress with an estimated time remaining
+        - ...
     validations:
       required: true
   - type: textarea
-    id: alternative
+    id: testing
     attributes:
-      label: Alternative
-      placeholder: Describe alternatives you've considered.
-      description: A clear and concise description of any alternative solutions or features you've considered.
+      label: How should this be tested?
+      description: How will we know it works? Acceptance criteria, scenarios or edge cases to cover.
+      placeholder: |
+        - Export a 10-minute project; progress updates at least every few seconds
+        - ...
     validations:
-      required: true
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have considered.
+    validations:
+      required: false
   - type: textarea
     id: additional-context
     attributes:
       label: Anything else?
       description: |
-        Links? References? Anything that will give us more context about the issue you are encountering!
+        Links, mockups or references that add context.
 
-        Tip: You can attach images or log files by clicking this area to highlight it and then dragging files in.
+        Tip: you can attach images by dragging files into this area.
     validations:
       required: false

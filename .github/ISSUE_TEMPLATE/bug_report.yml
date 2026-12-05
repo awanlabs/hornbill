@@ -1,70 +1,75 @@
 name: Bug report
-description: Create a report to help us improve
+description: Something is not working as expected
 title: "[BUG] "
 labels: bug
 body:
-  - type: input
-    id: Platform
+  - type: markdown
     attributes:
-      label: Platform
-      description: Please enter the platform on which you encountered the bug.
-      placeholder: e.g. Windows 11, Ubuntu 14.04
-    validations:
-      required: true
-  - type: input
-    id: Browser
-    attributes:
-      label: Browser
-      description: Please enter the browser on which you encountered the bug.
-      placeholder: e.g. Chrome 137, Firefox 137, Safari 17
-    validations:
-      required: true
+      value: |
+        Please search existing issues first. For security problems, do **not** open an issue; see SECURITY.md.
   - type: textarea
-    id: current-behavior
+    id: describe-bug
     attributes:
-      label: Current Behavior
-      description: A concise description of what you're experiencing.
-    validations:
-      required: true
-  - type: textarea
-    id: expected-behavior
-    attributes:
-      label: Expected Behavior
-      description: A concise description of what you expected to happen.
-    validations:
-      required: false
-  - type: dropdown
-    id: recurrence-probability
-    attributes:
-      label: Recurrence Probability
-      description: How often does this bug occur?
-      options:
-        - Always
-        - Usually
-        - Sometimes
-        - Seldom
-      default: 0
+      label: Describe bug
+      description: What happened, and what did you expect to happen instead?
+      placeholder: |
+        What happened: Export stops at 90% and the page shows "Server busy".
+        Expected: The export finishes, or falls back to exporting on my device.
     validations:
       required: true
   - type: textarea
     id: steps-to-reproduce
     attributes:
-      label: Steps To Reproduce
-      description: Steps to reproduce the behavior.
+      label: Steps to reproduce
+      description: The smallest set of steps that reproduces the bug.
       placeholder: |
-        1. Go to '...'
-        2. Click on '....'
-        3. Scroll down to '....'
+        1. Upload a clip
+        2. Add auto-captions
+        3. Click Export
         4. See error
     validations:
       required: true
-  - type: textarea
-    id: additional-context
+  - type: dropdown
+    id: area
     attributes:
-      label: Anything else?
+      label: Affected area
+      description: Where does the bug show up? Pick your best guess.
+      options:
+        - Web editor
+        - Uploads / media processing
+        - Captions
+        - Export / rendering
+        - API server
+        - Deployment (Docker / Kubernetes)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: recurrence
+    attributes:
+      label: How often does it happen?
+      options:
+        - Always
+        - Usually
+        - Sometimes
+        - Rarely
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Hornbill version or commit, how you run it, and your device/browser.
+      placeholder: e.g. commit abc1234, docker compose, macOS 15 + Chrome 141
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
       description: |
-        Links? References? Anything that will give us more context about the issue you are encountering!
-
-        Tip: You can attach images or log files by clicking this area to highlight it and then dragging files in.
+        Server or worker logs, browser console errors, screenshots or recordings.
+        The response's `x-request-id` header helps us find matching server logs.
+      render: shell
     validations:
       required: false
