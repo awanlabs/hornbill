@@ -4,27 +4,48 @@
 
 <h1 align="center">Hornbill</h1>
 
-<p align="center">A friendly, self-hosted video editor. Upload clips, trim, auto-caption, export.</p>
+<p align="center">High performance self-hosted video editing, made simple.</p>
 
-> **Status:** planning / bootstrap. Expect breaking changes.
+> [!WARNING]
+> Hornbill is in early development. Expect breaking changes, and don't rely on it
+> as the only copy of your videos.
 
-Hornbill is a CapCut-style editor for casual users (families, students making
-presentation videos) that runs on your own server. GPU-accelerated export and
-captions run on the server, with an in-browser fallback. The long-term shape is
-Immich-like: one server, a web client, and later a mobile app.
+Hornbill turns a home server into a video studio for everyone in the house.
+Upload clips from any device, trim them, add captions automatically, and export
+a finished video. The heavy work (captions, rendering) runs on your server's
+GPU, so it is fast even on a phone or an old laptop. When the server is busy,
+the browser takes over. Your videos stay on hardware you control.
+
+## Features
+
+| Feature                                                                       | Status |
+| ----------------------------------------------------------------------------- | ------ |
+| Timeline editor in the browser: trim, arrange, text, stickers, effects, masks | ✅     |
+| Automatic captions in the browser (Whisper), SRT/ASS import and export        | ✅     |
+| Caption style presets                                                         | 🗓️     |
+| Export in the browser (WebCodecs)                                             | ✅     |
+| Projects saved on the server, with version history                            | 🚧     |
+| Resumable uploads for large phone videos                                      | 🗓️     |
+| Lightweight edit proxies, so previews stay smooth                             | 🗓️     |
+| GPU captions on the server (Whisper; English)                                 | 🗓️     |
+| GPU export on the server (NVENC), with automatic browser fallback             | 🗓️     |
+| Accounts with single sign-on (OIDC) and API keys                              | 🗓️     |
+| Mobile app: upload, one-tap captions, export, share                           | 🗓️     |
+
+✅ available · 🚧 in progress · 🗓️ planned
 
 ## Repository layout
 
-| Path | What | Language |
-|------|------|----------|
-| `web/` | Editor UI (Next.js), forked from OpenCut | TypeScript |
-| `rust/` | Compositor, effects, masks, time crates + WASM bindings (forked from OpenCut) | Rust |
-| `server/` | API server (axum + sqlx), source of the OpenAPI spec | Rust |
-| `workers/` | Background workers: `media` (probe, proxies), `render` (GPU export), `ml` (captions) | Rust / Python |
-| `crates/` | Shared Rust crates: domain, timeline model, db, job queue, storage | Rust |
-| `open-api/` | Generated OpenAPI spec and SDKs | JSON / TS |
-| `deploy/` | Docker Compose and (later) Kubernetes manifests | |
-| `docs/` | Architecture docs and decision records | |
+| Path        | What                                                                                 | Language      |
+| ----------- | ------------------------------------------------------------------------------------ | ------------- |
+| `web/`      | Editor UI (Next.js), forked from OpenCut                                             | TypeScript    |
+| `rust/`     | Compositor, effects, masks, time crates + WASM bindings (forked from OpenCut)        | Rust          |
+| `server/`   | API server (axum + sqlx), source of the OpenAPI spec                                 | Rust          |
+| `workers/`  | Background workers: `media` (probe, proxies), `render` (GPU export), `ml` (captions) | Rust / Python |
+| `crates/`   | Shared Rust crates: domain, timeline model, db, job queue, storage                   | Rust          |
+| `open-api/` | Generated OpenAPI spec and SDKs                                                      | JSON / TS     |
+| `deploy/`   | Docker Compose and (later) Kubernetes manifests                                      |               |
+| `docs/`     | Architecture docs and decision records                                               |               |
 
 See [`docs/`](docs/README.md) for the architecture, decisions and roadmap.
 
