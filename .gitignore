@@ -25,3 +25,6 @@ target/
 rust-migration-notes.md
 # Local Claude context (not committed)
 .CLAUDE
+
+# Test runner logs
+tests/.logs/

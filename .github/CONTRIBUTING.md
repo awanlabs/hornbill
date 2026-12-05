@@ -55,7 +55,7 @@ after editing anything under `rust/`.
 `cargo test` needs `DATABASE_URL` pointing at a Postgres server. Each database
 test gets its own fresh database.
 
-CI runs all of the above, plus `cargo deny` (licenses). If CI says
+CI runs the same checks via `tests/run.sh` (see `tests/README.md`); run `tests/run.sh all` locally first. If CI says
 `open-api/ is out of date`, run the generator and commit.
 
 ## Adding an API endpoint
