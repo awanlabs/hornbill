@@ -28,3 +28,9 @@ rust-migration-notes.md
 
 # Test runner logs
 tests/.logs/
+
+# Python (machine-learning/)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

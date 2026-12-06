@@ -26,6 +26,10 @@ perl -0pi -e "s/(\[workspace\.package\][^\[]*?\nversion = )\"[^\"]*\"/\${1}\"$ve
 for pkg in web/package.json open-api/typescript-sdk/package.json; do
   perl -pi -e "s/^(  \"version\": )\"[^\"]*\"/\${1}\"$version\"/" "$pkg"
 done
+# Python ML service.
+perl -pi -e "s/^version = \".*\"/version = \"$version\"/" machine-learning/pyproject.toml
+perl -pi -e "s/^__version__ = \".*\"/__version__ = \"$version\"/" machine-learning/src/hornbill_ml/__init__.py
+(cd machine-learning && uv lock --quiet)
 # Helm chart: the images it installs by default.
 perl -pi -e "s/^appVersion: .*/appVersion: \"$version\"/" deploy/helm/hornbill/Chart.yaml
 

@@ -1,17 +1,9 @@
-# workers/ml — Python ML worker (planned)
+# workers/ml
 
-Server-side captions with [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
-(CTranslate2, CUDA), run as its own image on the GPU node. Roadmap step 2.
+Server-side ML is split in two (ADR-014):
 
-- **Job kind:** `ml.transcribe`
-- **Queue:** claims jobs from the same Postgres `jobs` table as the Rust workers,
-  using the SQL documented in [`docs/architecture/03_job_queue.md`](../../docs/architecture/03_job_queue.md).
-  There is no separate broker.
-- **Output:** caption segments shaped like the browser worker's
-  `transcribe(audio, language)` result, so the web editor's
-  `TranscriptionProvider` can switch between `ServerWhisper` and
-  `BrowserWhisper` without changing the UI.
-- **Models:** `medium` or `large-v3-turbo` (int8) on 6 GB VRAM. Users speak Malay,
-  English and Manglish, so prefer `medium` or larger.
-
-Keep the Python surface limited to ML. Everything else belongs in Rust.
+- **`machine-learning/`**: the Python inference service
+  (`hornbill-machine-learning`): faster-whisper (default) or ONNX, HTTP + NDJSON.
+- **`workers/ml`**: the Rust worker (coming next) that claims `ml.transcribe`
+  jobs, holds the GPU slot shared with the render worker, sends audio to the
+  service and stores the result.

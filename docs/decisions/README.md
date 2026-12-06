@@ -18,5 +18,6 @@ editing an accepted one; mark the old one *Superseded by ADR-NNN*.
 | [011](ADR-011-helm-and-ghcr.md) | Helm chart in the repo, images on GHCR, runtime-configured web image | Accepted |
 | [012](ADR-012-queue-concurrency-slots.md) | Queue concurrency slots so GPU jobs run one at a time per machine | Accepted |
 | [013](ADR-013-render-engines.md) | Selectable render engines; the chrome engine runs the editor in headless Chromium | Accepted |
+| [014](ADR-014-machine-learning-service.md) | ML as an Immich-style HTTP service; faster-whisper (default) or ONNX backends | Accepted |
 
 Template: Context → Decision → Consequences (+ Alternatives considered).
