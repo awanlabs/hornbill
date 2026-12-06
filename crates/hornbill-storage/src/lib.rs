@@ -161,6 +161,17 @@ pub fn staging_path(upload_id: impl fmt::Display) -> Result<RelPath, StorageErro
     RelPath::new(format!("uploads/{upload_id}"))
 }
 
+/// Where a finished export is stored: `exports/{export_id}.mp4`.
+pub fn export_path(export_id: impl fmt::Display) -> Result<RelPath, StorageError> {
+    RelPath::new(format!("exports/{export_id}.mp4"))
+}
+
+/// Scratch file the render worker encodes into before the export is
+/// published with [`Storage::ingest`].
+pub fn export_staging_path(export_id: impl fmt::Display) -> Result<RelPath, StorageError> {
+    RelPath::new(format!("exports/.staging/{export_id}.mp4"))
+}
+
 /// Byte storage keyed by [`RelPath`].
 pub trait Storage: Send + Sync {
     /// Write `bytes` atomically (readers never see a partial file).

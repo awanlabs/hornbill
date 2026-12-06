@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE exports SET progress = $2 WHERE id = $1 AND status = 'rendering'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc7c92e0045f73360866acfc9422a8eb5cce1462e6a9058caefe2aba5f052a5d"
+}

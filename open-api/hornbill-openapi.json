@@ -843,6 +843,259 @@
         ]
       }
     },
+    "/api/exports": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Your exports, newest first (up to 100).",
+        "operationId": "listExports",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "description": "Only exports of this project.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Export"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exports/{id}": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "operationId": "getExport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Export id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExportId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Delete an export and its file (cancelling it first if it is running).",
+        "operationId": "deleteExport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Export id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExportId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exports/{id}/cancel": {
+      "post": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Stop a queued or rendering export.",
+        "operationId": "cancelExport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Export id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExportId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exports/{id}/file": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Download a finished export (supports `Range`).",
+        "operationId": "downloadExport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Export id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExportId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The MP4",
+            "content": {
+              "video/mp4": {}
+            }
+          },
+          "206": {
+            "description": "Part of the MP4 (Range request)",
+            "content": {
+              "video/mp4": {}
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not ready yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -1135,6 +1388,75 @@
           },
           "422": {
             "description": "Invalid document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/exports": {
+      "post": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Render the project's latest saved document on the server. The export\nsnapshots that document: later edits don't change it.",
+        "operationId": "createExport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid preset, or the project has no saved document yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -2108,6 +2430,44 @@
           }
         }
       },
+      "CreateExportRequest": {
+        "type": "object",
+        "properties": {
+          "encoder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VideoEncoder",
+                "description": "Video encoder. Omit to use the render worker's default."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RenderEngine",
+                "description": "Render engine. Omit to use the render worker's default."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExportPreset",
+                "description": "Output settings. Defaults to the project's canvas size and frame rate."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "CreateProjectRequest": {
         "type": "object",
         "required": [
@@ -2269,6 +2629,171 @@
           }
         }
       },
+      "Export": {
+        "type": "object",
+        "description": "A server export.",
+        "required": [
+          "id",
+          "projectId",
+          "projectVersion",
+          "preset",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "encoderRequested": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VideoEncoder",
+                "description": "`null`: the render worker's default."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encoderUsed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VideoEncoder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engineRequested": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RenderEngine",
+                "description": "`null`: the render worker's default."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engineUsed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RenderEngine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed, when `status` is `failed`."
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ExportId"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/ExportPreset"
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "`0..1` while rendering."
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "projectVersion": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The document revision rendered."
+          },
+          "sizeBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExportStatus"
+          }
+        }
+      },
+      "ExportId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "A server export of a project."
+      },
+      "ExportPreset": {
+        "type": "object",
+        "description": "Output settings for an export.",
+        "required": [
+          "width",
+          "height",
+          "fpsNumerator",
+          "fpsDenominator",
+          "videoBitrateKbps"
+        ],
+        "properties": {
+          "fpsDenominator": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Frames per second denominator (e.g. 1001 for 29.97).",
+            "minimum": 0
+          },
+          "fpsNumerator": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Frames per second numerator (e.g. 30000 for 29.97).",
+            "minimum": 0
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Output height in pixels (even, 16..=7680).",
+            "minimum": 0
+          },
+          "videoBitrateKbps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Target video bitrate in kbit/s (500..=100000).",
+            "minimum": 0
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Output width in pixels (even, 16..=7680).",
+            "minimum": 0
+          }
+        }
+      },
+      "ExportStatus": {
+        "type": "string",
+        "description": "Where an export is.",
+        "enum": [
+          "queued",
+          "rendering",
+          "ready",
+          "failed",
+          "cancelled"
+        ]
+      },
       "FrameRate": {
         "type": "object",
         "description": "Schema for [`time::FrameRate`].",
@@ -2289,12 +2814,56 @@
           }
         }
       },
+      "GpuHealth": {
+        "type": "object",
+        "description": "A GPU a render worker uses, and how busy its slot is.",
+        "required": [
+          "name",
+          "nvenc",
+          "running",
+          "limit"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "GPU jobs the slot allows at once."
+          },
+          "memoryMb": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "nvenc": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "integer",
+            "format": "int64",
+            "description": "GPU jobs running in the slot now."
+          },
+          "slot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Concurrency slot (one per GPU node)."
+          }
+        }
+      },
       "GpuStatus": {
         "type": "string",
         "description": "GPU availability for server-side export and captions.",
         "enum": [
           "unknown",
           "available",
+          "busy",
           "unavailable"
         ]
       },
@@ -2356,6 +2925,17 @@
           },
           "queue": {
             "$ref": "#/components/schemas/QueueHealth"
+          },
+          "render": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RenderHealth",
+                "description": "`null` when the database is down."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/HealthStatus"
@@ -2744,6 +3324,52 @@
             ],
             "format": "int64",
             "description": "Jobs waiting to run; `null` when the database is down."
+          }
+        }
+      },
+      "RenderEngine": {
+        "type": "string",
+        "description": "How the render worker turns a project into frames.",
+        "enum": [
+          "chrome",
+          "native",
+          "auto"
+        ]
+      },
+      "RenderHealth": {
+        "type": "object",
+        "description": "What server export can do right now.",
+        "required": [
+          "workers",
+          "engines",
+          "encoders",
+          "gpus"
+        ],
+        "properties": {
+          "encoders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoEncoder"
+            },
+            "description": "Encoders at least one worker can use."
+          },
+          "engines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RenderEngine"
+            },
+            "description": "Engines at least one worker can run."
+          },
+          "gpus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GpuHealth"
+            }
+          },
+          "workers": {
+            "type": "integer",
+            "description": "Live render workers.",
+            "minimum": 0
           }
         }
       },
@@ -3322,6 +3948,15 @@
             }
           }
         ]
+      },
+      "VideoEncoder": {
+        "type": "string",
+        "description": "How frames are encoded to H.264.",
+        "enum": [
+          "auto",
+          "nvenc",
+          "cpu"
+        ]
       }
     },
     "securitySchemes": {
@@ -3359,6 +3994,10 @@
     {
       "name": "admin",
       "description": "User management (admins only)"
+    },
+    {
+      "name": "exports",
+      "description": "Server-side export (render on a GPU worker)"
     },
     {
       "name": "server",

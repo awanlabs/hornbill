@@ -271,6 +271,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your exports, newest first (up to 100). */
+        get: operations["listExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getExport"];
+        put?: never;
+        post?: never;
+        /** Delete an export and its file (cancelling it first if it is running). */
+        delete: operations["deleteExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a queued or rendering export. */
+        post: operations["cancelExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a finished export (supports `Range`). */
+        get: operations["downloadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -348,6 +416,26 @@ export interface paths {
          */
         put: operations["saveProjectDocument"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render the project's latest saved document on the server. The export
+         *     snapshots that document: later edits don't change it.
+         */
+        post: operations["createExport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -573,6 +661,11 @@ export interface components {
             /** @description What the key is for, e.g. "backup script". */
             name: string;
         };
+        CreateExportRequest: {
+            encoder?: components["schemas"]["VideoEncoder"] | null;
+            engine?: components["schemas"]["RenderEngine"] | null;
+            preset?: components["schemas"]["ExportPreset"] | null;
+        };
         CreateProjectRequest: {
             document?: components["schemas"]["ProjectDocument"] | null;
             id?: components["schemas"]["ProjectId"] | null;
@@ -617,6 +710,73 @@ export interface components {
             /** Format: int64 */
             trimStart: number;
         };
+        /** @description A server export. */
+        Export: {
+            /** Format: date-time */
+            createdAt: string;
+            encoderRequested?: components["schemas"]["VideoEncoder"] | null;
+            encoderUsed?: components["schemas"]["VideoEncoder"] | null;
+            engineRequested?: components["schemas"]["RenderEngine"] | null;
+            engineUsed?: components["schemas"]["RenderEngine"] | null;
+            /** @description Why it failed, when `status` is `failed`. */
+            error?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            id: components["schemas"]["ExportId"];
+            preset: components["schemas"]["ExportPreset"];
+            /**
+             * Format: float
+             * @description `0..1` while rendering.
+             */
+            progress?: number | null;
+            projectId: components["schemas"]["ProjectId"];
+            /**
+             * Format: int32
+             * @description The document revision rendered.
+             */
+            projectVersion: number;
+            /** Format: int64 */
+            sizeBytes?: number | null;
+            status: components["schemas"]["ExportStatus"];
+        };
+        /**
+         * Format: uuid
+         * @description A server export of a project.
+         */
+        ExportId: string;
+        /** @description Output settings for an export. */
+        ExportPreset: {
+            /**
+             * Format: int32
+             * @description Frames per second denominator (e.g. 1001 for 29.97).
+             */
+            fpsDenominator: number;
+            /**
+             * Format: int32
+             * @description Frames per second numerator (e.g. 30000 for 29.97).
+             */
+            fpsNumerator: number;
+            /**
+             * Format: int32
+             * @description Output height in pixels (even, 16..=7680).
+             */
+            height: number;
+            /**
+             * Format: int32
+             * @description Target video bitrate in kbit/s (500..=100000).
+             */
+            videoBitrateKbps: number;
+            /**
+             * Format: int32
+             * @description Output width in pixels (even, 16..=7680).
+             */
+            width: number;
+        };
+        /**
+         * @description Where an export is.
+         * @enum {string}
+         */
+        ExportStatus: "queued" | "rendering" | "ready" | "failed" | "cancelled";
         /** @description Schema for [`time::FrameRate`]. */
         FrameRate: {
             /** Format: int32 */
@@ -624,11 +784,30 @@ export interface components {
             /** Format: int32 */
             numerator: number;
         };
+        /** @description A GPU a render worker uses, and how busy its slot is. */
+        GpuHealth: {
+            /**
+             * Format: int32
+             * @description GPU jobs the slot allows at once.
+             */
+            limit: number;
+            /** Format: int32 */
+            memoryMb?: number | null;
+            name: string;
+            nvenc: boolean;
+            /**
+             * Format: int64
+             * @description GPU jobs running in the slot now.
+             */
+            running: number;
+            /** @description Concurrency slot (one per GPU node). */
+            slot?: string | null;
+        };
         /**
          * @description GPU availability for server-side export and captions.
          * @enum {string}
          */
-        GpuStatus: "unknown" | "available" | "unavailable";
+        GpuStatus: "unknown" | "available" | "busy" | "unavailable";
         GraphicElement: components["schemas"]["ElementBase"] & {
             definitionId: string;
             effects?: components["schemas"]["Effect"][] | null;
@@ -639,6 +818,7 @@ export interface components {
             database: components["schemas"]["ComponentStatus"];
             gpu: components["schemas"]["GpuStatus"];
             queue: components["schemas"]["QueueHealth"];
+            render?: components["schemas"]["RenderHealth"] | null;
             status: components["schemas"]["HealthStatus"];
             /** @description Server version (crate version). */
             version: string;
@@ -757,6 +937,21 @@ export interface components {
              * @description Jobs waiting to run; `null` when the database is down.
              */
             depth?: number | null;
+        };
+        /**
+         * @description How the render worker turns a project into frames.
+         * @enum {string}
+         */
+        RenderEngine: "chrome" | "native" | "auto";
+        /** @description What server export can do right now. */
+        RenderHealth: {
+            /** @description Encoders at least one worker can use. */
+            encoders: components["schemas"]["VideoEncoder"][];
+            /** @description Engines at least one worker can run. */
+            engines: components["schemas"]["RenderEngine"][];
+            gpus: components["schemas"]["GpuHealth"][];
+            /** @description Live render workers. */
+            workers: number;
         };
         RetimeConfig: {
             maintainPitch?: boolean | null;
@@ -903,6 +1098,11 @@ export interface components {
             mediaId: string;
             retime?: components["schemas"]["RetimeConfig"] | null;
         };
+        /**
+         * @description How frames are encoded to H.264.
+         * @enum {string}
+         */
+        VideoEncoder: "auto" | "nvenc" | "cpu";
     };
     responses: never;
     parameters: never;
@@ -1623,6 +1823,215 @@ export interface operations {
             };
         };
     };
+    listExports: {
+        parameters: {
+            query?: {
+                /** @description Only exports of this project. */
+                projectId?: components["schemas"]["ProjectId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Export id */
+                id: components["schemas"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Export id */
+                id: components["schemas"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Export id */
+                id: components["schemas"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Already finished */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Export id */
+                id: components["schemas"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The MP4 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description Part of the MP4 (Range request) */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not ready yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -1860,6 +2269,57 @@ export interface operations {
                 };
             };
             /** @description Invalid document */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExportRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid preset, or the project has no saved document yet */
             422: {
                 headers: {
                     [name: string]: unknown;

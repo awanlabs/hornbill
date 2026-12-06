@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO concurrency_limits (slot, max_running) VALUES ('gpu:big', 2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "345308cf84203d651f6a4eccb8af08064cae5cfc13d8e2e147aafa157b8c89cf"
+}

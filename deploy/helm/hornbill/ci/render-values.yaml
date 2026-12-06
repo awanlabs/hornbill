@@ -1,0 +1,11 @@
+# Render worker on the GPU node (NVENC), engine and encoder defaults set.
+publicUrl: https://hornbill.example.com
+postgres:
+  auth:
+    existingSecret: hornbill-postgres
+render:
+  enabled: true
+  engine: auto
+  encoder: nvenc
+  nodeSelector:
+    kubernetes.io/hostname: haziq-homelab

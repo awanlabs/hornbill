@@ -13,7 +13,7 @@ use thiserror::Error;
 use tokio_util::sync::CancellationToken;
 use tracing::{Instrument, debug, error, info, info_span, warn};
 
-use crate::ops::{self, ClaimedJob};
+use crate::ops::{self, ClaimedJob, ConcurrencySlot};
 use crate::{NOTIFY_CHANNEL, QueueError};
 
 /// Why a job handler failed. The distinction drives retries: infrastructure
@@ -146,6 +146,9 @@ pub struct Worker {
     worker_id: Arc<str>,
     options: WorkerOptions,
     handlers: HashMap<JobKind, Box<dyn ErasedHandler>>,
+    slots: Vec<ConcurrencySlot>,
+    /// Reported to the `workers` table while running (role, capabilities).
+    report: Option<(String, Value)>,
 }
 
 impl std::fmt::Debug for Worker {
@@ -166,7 +169,26 @@ impl Worker {
             worker_id: worker_id.into(),
             options: WorkerOptions::default(),
             handlers: HashMap::new(),
+            slots: Vec::new(),
+            report: None,
         }
+    }
+
+    /// Let this worker claim jobs with concurrency key `slot.key`, running
+    /// them in `slot.slot` (shared with other workers using the same slot).
+    #[must_use]
+    pub fn with_slot(mut self, slot: ConcurrencySlot) -> Self {
+        self.slots.retain(|existing| existing.key != slot.key);
+        self.slots.push(slot);
+        self
+    }
+
+    /// Report this worker's role and capabilities to the `workers` table
+    /// while it runs (refreshed on every heartbeat interval).
+    #[must_use]
+    pub fn with_capabilities(mut self, role: impl Into<String>, capabilities: Value) -> Self {
+        self.report = Some((role.into(), capabilities));
+        self
     }
 
     #[must_use]
@@ -201,6 +223,8 @@ impl Worker {
             return Ok(());
         }
 
+        let reporter = self.spawn_reporter(shutdown.clone());
+
         let mut listener = PgListener::connect_with(&self.pool).await?;
         listener.listen(NOTIFY_CHANNEL).await?;
         let mut last_reap = tokio::time::Instant::now() - self.options.reap_interval;
@@ -215,7 +239,15 @@ impl Worker {
                 last_reap = tokio::time::Instant::now();
             }
 
-            match ops::claim(&self.pool, &self.worker_id, self.options.lease, &kinds).await {
+            match ops::claim(
+                &self.pool,
+                &self.worker_id,
+                self.options.lease,
+                &kinds,
+                &self.slots,
+            )
+            .await
+            {
                 Ok(Some(job)) => self.process(job, &shutdown).await,
                 Ok(None) => {
                     // Idle: wait for a NOTIFY, the poll interval, or shutdown.
@@ -238,8 +270,35 @@ impl Worker {
                 }
             }
         }
+        if let Some(reporter) = reporter {
+            reporter.abort();
+            if let Err(err) = ops::forget_worker(&self.pool, &self.worker_id).await {
+                warn!(error = %err, "could not deregister worker");
+            }
+        }
         info!(worker_id = %self.worker_id, "worker stopped");
         Ok(())
+    }
+
+    /// Keep this worker's `workers` row fresh until shutdown.
+    fn spawn_reporter(&self, shutdown: CancellationToken) -> Option<tokio::task::JoinHandle<()>> {
+        let (role, capabilities) = self.report.clone()?;
+        let pool = self.pool.clone();
+        let worker_id = self.worker_id.clone();
+        let interval = self.options.heartbeat_interval;
+        Some(tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(interval);
+            loop {
+                tokio::select! {
+                    () = shutdown.cancelled() => return,
+                    _ = ticker.tick() => {}
+                }
+                if let Err(err) = ops::report_worker(&pool, &worker_id, &role, &capabilities).await
+                {
+                    warn!(error = %err, "could not report worker capabilities");
+                }
+            }
+        }))
     }
 
     async fn process(&self, job: ClaimedJob, shutdown: &CancellationToken) {

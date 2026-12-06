@@ -4,12 +4,16 @@
 //! for the API schema (`openapi`) and database binding (`sqlx`).
 
 mod asset;
+mod capabilities;
 mod error;
+mod export;
 mod ids;
 mod job;
 pub mod payloads;
 
 pub use asset::{AssetKind, AssetStatus};
+pub use capabilities::{GpuInfo, RenderCapabilities};
 pub use error::CoreError;
-pub use ids::{AssetId, JobId, ProjectId, UploadId, UserId};
-pub use job::{JobKind, JobStatus, WorkerRole};
+pub use export::{ExportPreset, ExportStatus, RenderEngine, VideoEncoder};
+pub use ids::{AssetId, ExportId, JobId, ProjectId, UploadId, UserId};
+pub use job::{GPU_CONCURRENCY_KEY, JobKind, JobStatus, WorkerRole};

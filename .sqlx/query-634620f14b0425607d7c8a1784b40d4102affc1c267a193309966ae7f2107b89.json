@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE jobs\n        SET status = 'running',\n            attempts = attempts + 1,\n            locked_by = $1,\n            locked_until = now() + make_interval(secs => $2),\n            progress = NULL,\n            concurrency_slot = CASE\n                WHEN jobs.concurrency_key IS NULL THEN NULL\n                ELSE ($5::text[])[array_position($4::text[], jobs.concurrency_key)]\n            END,\n            updated_at = now()\n        WHERE id = (\n            SELECT j.id FROM jobs j\n            WHERE j.status = 'queued'\n              AND j.kind = ANY($3)\n              AND j.run_after <= now()\n              AND j.attempts < j.max_attempts\n              AND (\n                j.concurrency_key IS NULL\n                OR (\n                  j.concurrency_key = ANY($4::text[])\n                  AND (\n                    SELECT count(*) FROM jobs r\n                    WHERE r.status = 'running'\n                      AND r.concurrency_slot = ($5::text[])[array_position($4::text[], j.concurrency_key)]\n                  ) < COALESCE(\n                    (SELECT l.max_running FROM concurrency_limits l\n                     WHERE l.slot = ($5::text[])[array_position($4::text[], j.concurrency_key)]),\n                    1\n                  )\n                )\n              )\n            ORDER BY j.priority DESC, j.run_after\n            LIMIT 1\n            FOR UPDATE SKIP LOCKED\n        )\n        RETURNING id AS \"id: JobId\", kind, payload, attempts, max_attempts\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: JobId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "payload",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "payload"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "attempts"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "max_attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "max_attempts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Float8",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "634620f14b0425607d7c8a1784b40d4102affc1c267a193309966ae7f2107b89"
+}

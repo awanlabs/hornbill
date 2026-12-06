@@ -1,12 +1,15 @@
 [package]
 name = "hornbill-render"
 version.workspace = true
-description = "Hornbill render worker: final export on the GPU. No handlers yet (roadmap step 3)."
+description = "Hornbill render worker: server-side export (selectable engine, NVENC or x264 encoding)."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
 
 [[bin]]
 name = "hornbill-render"
@@ -18,9 +21,17 @@ hornbill-config = { workspace = true }
 hornbill-core = { workspace = true }
 hornbill-db = { workspace = true }
 hornbill-queue = { workspace = true }
+hornbill-storage = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

@@ -53,6 +53,9 @@ impl FromStr for WorkerRole {
 
 /// Every kind of background job. Stored in `jobs.kind` as [`JobKind::as_str`],
 /// a stable dotted name that the Python ml-worker also uses.
+/// Concurrency key for jobs that need the GPU.
+pub const GPU_CONCURRENCY_KEY: &str = "gpu";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum JobKind {
     #[serde(rename = "media.probe")]
@@ -112,6 +115,19 @@ impl JobKind {
             Self::MediaThumbnail => 5,
             Self::MediaWaveform => 3,
             Self::MediaProxy | Self::MlTranscribe | Self::RenderExport => 0,
+        }
+    }
+
+    /// The resource a job of this kind occupies while it runs. GPU jobs
+    /// (render, transcription) share one slot per GPU node; see
+    /// `concurrency_limits`.
+    #[must_use]
+    pub const fn concurrency_key(self) -> Option<&'static str> {
+        match self {
+            Self::RenderExport | Self::MlTranscribe => Some(GPU_CONCURRENCY_KEY),
+            Self::MediaProbe | Self::MediaProxy | Self::MediaThumbnail | Self::MediaWaveform => {
+                None
+            }
         }
     }
 

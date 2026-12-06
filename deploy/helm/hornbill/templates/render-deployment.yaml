@@ -1,0 +1,108 @@
+{{- if .Values.render.enabled }}
+{{- $rwo := eq .Values.library.accessMode "ReadWriteOnce" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hornbill.fullname" . }}-render
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: render
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "render") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hornbill.podLabels" (dict "ctx" . "component" "render") | nindent 8 }}
+      {{- with .Values.render.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if and .Values.render.gpu.enabled .Values.render.gpu.runtimeClassName }}
+      runtimeClassName: {{ .Values.render.gpu.runtimeClassName }}
+      {{- end }}
+      securityContext:
+        {{- include "hornbill.rustPodSecurity" . | nindent 8 }}
+      # A render in progress is leased: it's picked up again after a restart.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: render
+          image: {{ include "hornbill.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "hornbill.containerSecurity" . | nindent 12 }}
+          env:
+            - name: HORNBILL_ROLE
+              value: render
+            {{- include "hornbill.databaseEnv" . | trim | nindent 12 }}
+            - name: HORNBILL_STORAGE_ROOT
+              value: /data
+            - name: HORNBILL_RENDER_ENGINE
+              value: {{ .Values.render.engine | quote }}
+            - name: HORNBILL_RENDER_ENCODER
+              value: {{ .Values.render.encoder | quote }}
+            # GPU jobs (render, ML) on one node share a slot named after it.
+            - name: HORNBILL_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            {{- if .Values.render.gpu.enabled }}
+            # "video" exposes NVENC/NVDEC inside the container.
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility,video
+            {{- end }}
+            - name: HORNBILL_LOG_FORMAT
+              value: json
+            - name: RUST_LOG
+              value: {{ .Values.render.logLevel | quote }}
+            {{- with .Values.render.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: library
+              mountPath: /data
+          resources:
+            {{- $resources := deepCopy .Values.render.resources }}
+            {{- if .Values.render.gpu.enabled }}
+            {{- $limits := default (dict) $resources.limits }}
+            {{- $_ := set $limits .Values.render.gpu.resourceName 1 }}
+            {{- $_ := set $resources "limits" $limits }}
+            {{- end }}
+            {{- toYaml $resources | nindent 12 }}
+      volumes:
+        - name: library
+          persistentVolumeClaim:
+            claimName: {{ include "hornbill.libraryClaim" . }}
+      {{- with .Values.render.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.render.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or $rwo .Values.render.affinity }}
+      affinity:
+        {{- with .Values.render.affinity }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $rwo }}
+        # ReadWriteOnce library volume: run where the server runs.
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "server") | nindent 18 }}
+        {{- end }}
+      {{- end }}
+{{- end }}
