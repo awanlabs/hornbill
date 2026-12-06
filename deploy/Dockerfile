@@ -6,6 +6,7 @@
 #   docker build -f deploy/Dockerfile -t hornbill .
 
 FROM rust:1.100-bookworm AS chef
+# Builds use the toolchain that ships in this image
 RUN cargo install cargo-chef --locked
 WORKDIR /src
 
