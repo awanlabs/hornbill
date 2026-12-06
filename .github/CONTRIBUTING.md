@@ -32,7 +32,8 @@ docker compose -f deploy/docker-compose.yml up -d db redis serverless-redis-http
 cp web/.env.example web/.env.local
 bun run build:wasm      # builds rust/wasm → the hornbill-wasm package
 bun install
-bun dev:web             # http://localhost:3000
+bun dev:web             # http://localhost:3000, talks to the API below
+                        # (no server: NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true bun dev:web)
 
 # API server and media worker
 export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill

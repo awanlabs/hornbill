@@ -11,16 +11,24 @@ export const HORNBILL_API_PROXY_PATH = "/hornbill-api";
 export const UNAUTHORIZED_EVENT = "hornbill:unauthorized";
 
 /**
- * Projects, media and accounts live on the server. Inlined at build time:
- * published images set `NEXT_PUBLIC_HORNBILL_SERVER_MODE=true` (the API
- * address itself is runtime config, `HORNBILL_API_URL`); for `bun dev:web`
- * setting `NEXT_PUBLIC_HORNBILL_API_URL` is enough.
+ * Whether projects, media and accounts live on a Hornbill server: yes unless
+ * the build opts into browser-only mode. The server's address is runtime
+ * config for the proxy (`HORNBILL_API_URL`), not part of the build.
  */
+export function serverModeFromEnv({
+	browserOnly,
+}: {
+	browserOnly: string | undefined;
+}): boolean {
+	return browserOnly !== "true" && browserOnly !== "1";
+}
+
+/** Server mode (the default), or browser-only when `NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true`. */
 export function isServerEnabled(): boolean {
-	return (
-		process.env.NEXT_PUBLIC_HORNBILL_SERVER_MODE === "true" ||
-		Boolean(process.env.NEXT_PUBLIC_HORNBILL_API_URL)
-	);
+	// A literal process.env access, so Next.js inlines it at build time.
+	return serverModeFromEnv({
+		browserOnly: process.env.NEXT_PUBLIC_HORNBILL_BROWSER_ONLY,
+	});
 }
 
 /** Whether a 401 from this URL means "your session ended". */

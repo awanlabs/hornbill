@@ -27,14 +27,17 @@ const DROP_REQUEST = new Set([...HOP_BY_HOP, "host", "content-length", "expect"]
 /** `set-cookie` is copied separately so that several cookies stay separate headers. */
 const DROP_RESPONSE = new Set([...HOP_BY_HOP, "set-cookie"]);
 
-/** The API base URL, from runtime env. `null` when server mode is off. */
+/** Where the API runs when nothing is configured: `cargo run -p hornbill-server`. */
+export const DEFAULT_API_URL = "http://localhost:3283";
+
+/** The API base URL, from runtime env (`HORNBILL_API_URL`), else the local default. */
 export function apiBaseUrl({
 	env,
 }: {
 	env: Record<string, string | undefined>;
-}): string | null {
-	const base = env.HORNBILL_API_URL || env.NEXT_PUBLIC_HORNBILL_API_URL;
-	return base ? base.replace(/\/+$/, "") : null;
+}): string {
+	const base = env.HORNBILL_API_URL || env.NEXT_PUBLIC_HORNBILL_API_URL || DEFAULT_API_URL;
+	return base.replace(/\/+$/, "");
 }
 
 /** `/hornbill-api/api/x?y` → `{base}/api/x?y`. `null` for paths outside the prefix. */

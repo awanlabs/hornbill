@@ -48,6 +48,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { OcVideoIcon } from "@/components/icons";
 import { AccountMenu } from "@/services/auth";
+import { ImportBrowserProjects } from "@/services/projects/components/import-browser-projects";
 import { Label } from "@/components/ui/label";
 import {
 	ContextMenu,
@@ -108,6 +109,7 @@ export default function ProjectsPage() {
 			<MigrationDialog />
 			<StoragePersistenceDialog />
 			<ProjectsHeader />
+			<ImportBrowserProjects />
 			<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
 			<main className="mx-auto px-4 pt-2 pb-6 flex flex-col gap-4">
 				{isLoading || !isInitialized ? (

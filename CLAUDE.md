@@ -45,7 +45,7 @@ open-api/bin/generate.sh                      # after any route/DTO change; comm
 HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # :3283, docs at /api/docs
 cargo run -p hornbill-media
 
-bun run build:wasm && bun install && bun dev:web       # editor on :3000
+bun run build:wasm && bun install && bun dev:web       # editor on :3000 (needs the server; or NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true)
 (cd web && bunx tsc --noEmit -p .)
 ```
 
@@ -59,8 +59,10 @@ Read `docs/guardrails/NEVER_DO.md` and `ALWAYS_DO.md`. The essentials:
   The client fallback policy depends on this split.
 - Shared logic goes in `crates/`; workers never depend on `server`.
 - The web app reaches the API only through `/hornbill-api` (route handler in
-  `web/src/app/hornbill-api`, target `HORNBILL_API_URL` at runtime). Never bake
-  an API address into the web build.
+  `web/src/app/hornbill-api`, target `HORNBILL_API_URL` at runtime, default
+  `http://localhost:3283`). Never bake an API address into the web build.
+  Server mode is the default; `NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true` builds
+  the browser-only editor.
 - Change `deploy/helm/hornbill` → bump `version` in its `Chart.yaml` and run
   `tests/run.sh helm`.
 - The release version lives in `[workspace.package]` and changes only through

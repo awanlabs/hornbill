@@ -14,14 +14,11 @@ export const runtime = "nodejs";
 type StreamingInit = RequestInit & { duplex?: "half" };
 
 async function proxy(request: NextRequest): Promise<Response> {
-	const base = apiBaseUrl({ env: process.env });
-	const target = base
-		? upstreamUrl({
-				base,
-				pathname: request.nextUrl.pathname,
-				search: request.nextUrl.search,
-			})
-		: null;
+	const target = upstreamUrl({
+		base: apiBaseUrl({ env: process.env }),
+		pathname: request.nextUrl.pathname,
+		search: request.nextUrl.search,
+	});
 	if (!target) return new Response("Not found", { status: 404 });
 
 	const hasBody = request.method !== "GET" && request.method !== "HEAD";

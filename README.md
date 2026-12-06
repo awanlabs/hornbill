@@ -71,11 +71,16 @@ HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # no sign-in; drop it to u
 cargo run -p hornbill-media
 ```
 
-To keep projects and media on the server instead of in the browser, start the
-editor with `NEXT_PUBLIC_HORNBILL_API_URL=http://localhost:3283 bun dev:web` (or
-set it in `web/.env.local`). With the default `HORNBILL_AUTH_MODE=local`, the
-first visit asks you to create the admin account; the admin adds everyone else
-under Settings. Before exposing a server, set `HORNBILL_PUBLIC_URL` to the
+The editor keeps projects and media on the server: start the API first, then
+`bun dev:web` finds it at `http://localhost:3283` (override with
+`HORNBILL_API_URL`). With the default `HORNBILL_AUTH_MODE=local`, the first
+visit asks you to create the admin account; the admin adds everyone else under
+Settings.
+
+No server? `NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true bun dev:web` keeps projects
+in the browser instead. Projects made that way show up on the projects page
+with an offer to import them once you switch to a server (same address only:
+browser storage is per site). Before exposing a server, set `HORNBILL_PUBLIC_URL` to the
 address people use (it turns on the CSRF origin check).
 
 Or run the backend in containers: `docker compose -f deploy/docker-compose.yml up -d server media`.

@@ -47,10 +47,8 @@ COPY web web
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
-# Published images always use the Hornbill server (projects, media, accounts).
-# The server's address is runtime config (HORNBILL_API_URL).
-ARG NEXT_PUBLIC_HORNBILL_SERVER_MODE=true
-ENV NEXT_PUBLIC_HORNBILL_SERVER_MODE=$NEXT_PUBLIC_HORNBILL_SERVER_MODE
+# Server mode is the default (projects, media and accounts on the Hornbill
+# server); its address is runtime config (HORNBILL_API_URL).
 WORKDIR /app/web
 RUN bun run build
 
