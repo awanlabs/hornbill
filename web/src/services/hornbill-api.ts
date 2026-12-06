@@ -44,6 +44,28 @@ export function isSessionLossResponse({
 	return !new URL(url, "http://localhost").pathname.includes("/api/auth/");
 }
 
+function reportSessionLoss({ url, status }: { url: string; status: number }): void {
+	if (typeof window !== "undefined" && isSessionLossResponse({ url, status })) {
+		window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+	}
+}
+
+/**
+ * `fetch` for API calls the typed client can't make (raw request bodies such
+ * as audio uploads). Reports lost sessions like the client does.
+ */
+export async function hornbillFetch({
+	url,
+	init,
+}: {
+	url: string;
+	init: RequestInit;
+}): Promise<Response> {
+	const response = await fetch(url, init);
+	reportSessionLoss({ url, status: response.status });
+	return response;
+}
+
 let client: HornbillClient | undefined;
 
 /** The shared API client. Reports lost sessions via {@link UNAUTHORIZED_EVENT}. */
@@ -52,12 +74,7 @@ export function getHornbillClient(): HornbillClient {
 	client = createHornbillClient({ baseUrl: HORNBILL_API_PROXY_PATH });
 	client.use({
 		onResponse({ request, response }) {
-			if (
-				typeof window !== "undefined" &&
-				isSessionLossResponse({ url: request.url, status: response.status })
-			) {
-				window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-			}
+			reportSessionLoss({ url: request.url, status: response.status });
 			return undefined;
 		},
 	});

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BridgeError, createBridgeClient } from "../bridge-client";
 import { frameCount, parseRenderParams } from "../params";
-import { encodeWav } from "../wav";
+import { encodeWav } from "@/media/wav";
 
 describe("parseRenderParams", () => {
 	test("reads the worker, secret and token from the fragment", () => {

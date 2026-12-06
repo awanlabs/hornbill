@@ -29,9 +29,24 @@ There is no `try/catch` fallback scattered through components.
 interface ExportProvider { export(args: ExportArgs): Promise<ExportResult> }
 // ServerNvenc | BrowserWebCodecs
 
-interface TranscriptionProvider { transcribe(args: TranscribeArgs): Promise<Segment[]> }
-// ServerWhisper | BrowserWhisper (existing worker: init(modelId) → transcribe(audio, language))
+interface TranscriptionProvider { transcribe(args: TranscribeArgs): Promise<TranscriptionResult> }
+// server | browser (web/src/services/transcription/providers)
 ```
+
+### Captions (implemented)
+
+`web/src/services/transcription/providers`:
+
+| Piece | Rule |
+|---|---|
+| `chooseTranscriptionTarget` | 1: the server only when `/api/health` is `ok` and `transcription.available` (an ml worker is live). Browser-only builds and the "This device" setting never ask. Choosing "Server" while it's down runs on the device with a notice (5) |
+| `createServerTranscriptionProvider` | Uploads the 16 kHz mix to `POST /api/transcriptions`, polls until ready. Errors are typed: `TranscriptionUnavailableError` (unreachable, 5xx), `TranscriptionRejectedError` (4xx), `TranscriptionJobFailedError` (the job failed after the worker's own retries) |
+| `transcribeWithFallback` | 2, 3: falls back only on `TranscriptionUnavailableError`, and reports it so the panel can say so (5) |
+| Captions panel | 4: a failed server job shows the error and a "Transcribe on this device instead" button. Cancel aborts polling and cancels the server job |
+
+Settings (Captions → Advanced, stored in localStorage): transcribe on
+(server when available / server / this device), model, and the server engine
+(server default, faster-whisper, ONNX experimental).
 
 This relies on the server's status codes being exact; see
 [04 API contract](04_api_contract.md#errors).

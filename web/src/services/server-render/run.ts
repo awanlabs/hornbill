@@ -27,7 +27,7 @@ import { getElementFontFamilies } from "@/timeline/element-utils";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { createBridgeClient, type BridgeClient, type RenderJob } from "./bridge-client";
 import { frameCount, type RenderParams } from "./params";
-import { encodeWav } from "./wav";
+import { encodeWav } from "@/media/wav";
 
 export type RenderStatus =
 	| { phase: "loading" }
