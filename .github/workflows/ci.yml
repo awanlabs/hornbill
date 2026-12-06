@@ -90,6 +90,8 @@ jobs:
   docker:
     name: Docker image
     runs-on: ubuntu-latest
+    # A cold build takes ~15-20 min; fail fast if something hangs.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Build backend image and check the entrypoint
