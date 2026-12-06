@@ -18,6 +18,8 @@ export interface MediaAssetData {
 	id: string;
 	name: string;
 	type: MediaType;
+	/** The file's MIME type. Browser storage keeps only bytes, so it's saved here. */
+	mimeType?: string;
 	size: number;
 	lastModified: number;
 	width?: number;

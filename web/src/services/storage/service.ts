@@ -1,4 +1,6 @@
 import type { TProject, TProjectMetadata } from "@/project/types";
+import { guessMimeType } from "@/media/mime";
+import { restoreStoredFile } from "./restore-file";
 import type { MediaAsset } from "@/media/types";
 import { IndexedDBAdapter } from "./indexeddb-adapter";
 import { OPFSAdapter } from "./opfs-adapter";
@@ -171,6 +173,7 @@ class StorageService {
 			id: mediaAsset.id,
 			name: mediaAsset.name,
 			type: mediaAsset.type,
+			mimeType: mediaAsset.file.type || undefined,
 			size: mediaAsset.file.size,
 			lastModified: mediaAsset.file.lastModified,
 			width: mediaAsset.width,
@@ -218,15 +221,19 @@ class StorageService {
 		const { mediaMetadataAdapter, mediaAssetsAdapter } =
 			this.getProjectMediaAdapters({ projectId });
 
-		const [file, metadata] = await Promise.all([
+		const [stored, metadata] = await Promise.all([
 			mediaAssetsAdapter.get(id),
 			mediaMetadataAdapter.get(id),
 		]);
 
-		if (!file || !metadata) return null;
+		if (!stored || !metadata) return null;
+
+		const file = restoreStoredFile({ stored, metadata });
+		const typeKnown = Boolean(metadata.mimeType || guessMimeType({ name: metadata.name }));
 
 		let url: string;
-		if (metadata.type === "image" && (!file.type || file.type === "")) {
+		// Old images without a recorded or guessable type may be SVG; sniff them.
+		if (metadata.type === "image" && !typeKnown) {
 			try {
 				const text = await file.text();
 				if (text.trim().startsWith("<svg")) {
