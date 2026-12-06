@@ -1,0 +1,164 @@
+{{- if .Values.machineLearning.enabled }}
+{{- $rwo := eq .Values.library.accessMode "ReadWriteOnce" }}
+{{- $ml := .Values.machineLearning }}
+{{- if not $ml.cache.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "hornbill.fullname" . }}-ml-cache
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: machine-learning
+  annotations:
+    # Downloaded models survive `helm uninstall`.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with $ml.cache.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $ml.cache.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hornbill.fullname" . }}-machine-learning
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: machine-learning
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "machine-learning") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hornbill.podLabels" (dict "ctx" . "component" "machine-learning") | nindent 8 }}
+      {{- with $ml.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if and $ml.gpu.enabled $ml.gpu.runtimeClassName }}
+      runtimeClassName: {{ $ml.gpu.runtimeClassName }}
+      {{- end }}
+      securityContext:
+        {{- include "hornbill.rustPodSecurity" . | nindent 8 }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        # Inference (Python). Stateless; only the worker below talks to it.
+        - name: machine-learning
+          image: {{ include "hornbill.mlImage" . }}
+          imagePullPolicy: {{ $ml.image.pullPolicy }}
+          securityContext:
+            {{- include "hornbill.containerSecurity" . | nindent 12 }}
+          env:
+            - name: HORNBILL_ML_BACKEND
+              value: {{ $ml.backend | quote }}
+            {{- with $ml.modelTtl }}
+            - name: HORNBILL_ML_MODEL_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $ml.preload }}
+            - name: HORNBILL_ML_PRELOAD
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if $ml.gpu.enabled }}
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 3003
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+          resources:
+            {{- $resources := deepCopy $ml.resources }}
+            {{- if $ml.gpu.enabled }}
+            {{- $limits := default (dict) $resources.limits }}
+            {{- $_ := set $limits $ml.gpu.resourceName 1 }}
+            {{- $_ := set $resources "limits" $limits }}
+            {{- end }}
+            {{- toYaml $resources | nindent 12 }}
+        # Job runner (Rust): claims ml.transcribe in the GPU slot shared with
+        # the render worker on this node, calls the service over localhost.
+        - name: worker
+          image: {{ include "hornbill.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "hornbill.containerSecurity" . | nindent 12 }}
+          env:
+            - name: HORNBILL_ROLE
+              value: ml
+            {{- include "hornbill.databaseEnv" . | trim | nindent 12 }}
+            - name: HORNBILL_STORAGE_ROOT
+              value: /data
+            - name: HORNBILL_ML_URL
+              value: http://127.0.0.1:3003
+            - name: HORNBILL_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: HORNBILL_LOG_FORMAT
+              value: json
+            - name: RUST_LOG
+              value: {{ $ml.worker.logLevel | quote }}
+          volumeMounts:
+            - name: library
+              mountPath: /data
+          resources:
+            {{- toYaml $ml.worker.resources | nindent 12 }}
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-ml-cache" (include "hornbill.fullname" .)) $ml.cache.existingClaim }}
+        - name: library
+          persistentVolumeClaim:
+            claimName: {{ include "hornbill.libraryClaim" . }}
+      {{- with $ml.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $ml.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or $rwo $ml.affinity }}
+      affinity:
+        {{- with $ml.affinity }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $rwo }}
+        # ReadWriteOnce library volume: run where the server runs.
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "server") | nindent 18 }}
+        {{- end }}
+      {{- end }}
+{{- end }}

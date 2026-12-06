@@ -1,0 +1,278 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id AS \"id: TranscriptionId\", owner_id AS \"owner_id: UserId\",\n            project_id AS \"project_id: ProjectId\", audio_path, audio_seconds,\n            model AS \"model: AsrModel\", backend_requested AS \"backend_requested: AsrBackend\",\n            backend_used AS \"backend_used: AsrBackend\", language_requested, language,\n            word_timestamps, status AS \"status: TranscriptionStatus\", progress,\n            segments AS \"segments: Json<Vec<TranscriptSegment>>\", error,\n            job_id AS \"job_id: JobId\", created_at, finished_at\n        FROM transcriptions WHERE id = $1 AND owner_id = $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TranscriptionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id: ProjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "audio_path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "audio_path"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "audio_seconds",
+        "type_info": "Float4",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "audio_seconds"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "model: AsrModel",
+        "type_info": {
+          "Custom": {
+            "name": "asr_model",
+            "kind": {
+              "Enum": [
+                "whisper-tiny",
+                "whisper-small",
+                "whisper-medium",
+                "whisper-large-v3-turbo"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "backend_requested: AsrBackend",
+        "type_info": {
+          "Custom": {
+            "name": "asr_backend",
+            "kind": {
+              "Enum": [
+                "faster-whisper",
+                "onnx"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "backend_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "backend_used: AsrBackend",
+        "type_info": {
+          "Custom": {
+            "name": "asr_backend",
+            "kind": {
+              "Enum": [
+                "faster-whisper",
+                "onnx"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "backend_used"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "language_requested",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "language_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "word_timestamps",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "word_timestamps"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "status: TranscriptionStatus",
+        "type_info": {
+          "Custom": {
+            "name": "transcription_status",
+            "kind": {
+              "Enum": [
+                "queued",
+                "running",
+                "ready",
+                "failed",
+                "cancelled"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "progress",
+        "type_info": "Float4",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "progress"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "segments: Json<Vec<TranscriptSegment>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "segments"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "error"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "job_id: JobId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "job_id"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "finished_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "transcriptions",
+            "name": "finished_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "aa089b6486f88160da660db71dbaf98b1c3322d9673345f9591824c09e025219"
+}

@@ -376,3 +376,68 @@ async fn encodes_a_real_mp4_with_ffmpeg(pool: PgPool) {
     );
     assert_eq!(stream["nb_frames"], "30");
 }
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn stopping_mid_render_puts_the_export_back_in_the_queue(pool: PgPool) {
+    /// Renders until the worker stops.
+    struct UntilCancelled;
+    impl hornbill_render::engine::Engine for UntilCancelled {
+        fn kind(&self) -> RenderEngine {
+            RenderEngine::Chrome
+        }
+        fn supports(&self, _document: &serde_json::Value) -> Result<(), Vec<String>> {
+            Ok(())
+        }
+        fn render<'a>(
+            &'a self,
+            input: hornbill_render::engine::RenderInput<'a>,
+            _sink: &'a mut dyn FrameSink,
+        ) -> BoxFuture<
+            'a,
+            Result<hornbill_render::engine::RenderOutput, hornbill_render::engine::EngineError>,
+        > {
+            Box::pin(async move {
+                input.cancel.cancelled().await;
+                Err(hornbill_render::engine::EngineError::Cancelled)
+            })
+        }
+    }
+    let env = Env::new(pool).await;
+    let id = env.export(None, None).await;
+    let handler = RenderExportHandler {
+        engines: Engines {
+            chrome: Arc::new(UntilCancelled),
+            native: Engines::current().native,
+        },
+        encoder: Arc::new(FakeEncoder),
+        storage: LocalFs::new(env.root.path()),
+        default_engine: RenderEngine::Chrome,
+        default_encoder: VideoEncoder::Auto,
+        nvenc_available: false,
+    };
+    let worker = Worker::new(env.pool.clone(), "test-render")
+        .with_options(WorkerOptions {
+            poll_interval: Duration::from_millis(50),
+            ..WorkerOptions::default()
+        })
+        .with_slot(ConcurrencySlot::new(GPU_CONCURRENCY_KEY, "gpu:test"))
+        .register(handler);
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(worker.run(shutdown.clone()));
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while env.get(id).await.status != ExportStatus::Rendering {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("render started");
+    shutdown.cancel();
+    running.await.unwrap().unwrap();
+
+    assert_eq!(
+        env.get(id).await.status,
+        ExportStatus::Queued,
+        "not stuck in rendering"
+    );
+    assert_eq!(env.job_status().await, "queued", "the job will be retried");
+}

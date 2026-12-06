@@ -120,6 +120,56 @@ render:
   # chart already requires render to run on the server's node.
   affinity: {}
 
+# -- Server-side transcription (captions): the machine-learning service
+# (Python: faster-whisper or ONNX) plus the Rust ml worker as a sidecar in the
+# same pod. Off by default. ADR-014.
+machineLearning:
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: awanlabs/hornbill-machine-learning
+    # -- Defaults to the chart's appVersion, plus "-cuda" when gpu.enabled.
+    tag: ""
+    pullPolicy: IfNotPresent
+  # -- Default backend: faster-whisper (CTranslate2) or onnx (experimental;
+  # the browser's Whisper models). Requests can still pick either.
+  backend: faster-whisper
+  # -- Seconds an idle model stays loaded. Empty: 0 on GPU (free VRAM for the
+  # render worker right after each job), 300 on CPU.
+  modelTtl: ""
+  # -- Models loaded at startup, e.g. "faster-whisper:whisper-small".
+  preload: ""
+  gpu:
+    enabled: true
+    resourceName: nvidia.com/gpu
+    runtimeClassName: nvidia
+  # -- Hugging Face model cache (kept on uninstall).
+  cache:
+    existingClaim: ""
+    storageClass: ""
+    size: 20Gi
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      memory: 6Gi
+  worker:
+    logLevel: info
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  podAnnotations: {}
+  # -- e.g. { kubernetes.io/hostname: gpu-node } to pin it to the GPU machine.
+  nodeSelector: {}
+  tolerations: []
+  # -- Extra affinity rules. While library.accessMode is ReadWriteOnce the
+  # chart already requires this pod to run on the server's node.
+  affinity: {}
+
 web:
   replicas: 1
   resources:

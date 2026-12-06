@@ -76,6 +76,10 @@ path up front ([06 Client fallback](06_client_fallback.md)).
 | `busy` | every GPU slot is in use; new GPU jobs wait |
 | `unavailable` | render workers run without a usable GPU (CPU encoding) |
 
+`transcription` reports server speech-to-text: live ml workers, `available`,
+the default backend, each backend (available, device, word timestamps,
+experimental) and the models.
+
 `render` adds detail: live workers, the engines and encoders they can run, and
 each GPU (name, memory, NVENC, slot, running/limit). It's `null` when the
 database is down.
@@ -109,6 +113,11 @@ database is down.
 | POST | `/api/exports/{id}/cancel` | stops a queued or rendering export; 409 if finished |
 | GET | `/api/exports/{id}/file` | the MP4; `Range`; 409 until `ready` |
 | DELETE | `/api/exports/{id}` | cancels if active, deletes the row and file |
+| POST | `/api/transcriptions?model=&backend=&language=&wordTimestamps=&projectId=` | body: 16 kHz PCM WAV (`audio/wav`, ≤ 512 MB / 4 h) → 201. Validated (header, rate, length) before queueing; omitted backend = the ML service default |
+| GET | `/api/transcriptions?projectId=` | yours, newest first (100; without segments) |
+| GET | `/api/transcriptions/{id}` | status (`queued`, `running`, `ready`, `failed`, `cancelled`), progress, backend used, language, `segments` when ready |
+| POST | `/api/transcriptions/{id}/cancel` | 409 if finished |
+| DELETE | `/api/transcriptions/{id}` | cancels if active, removes the row and its audio |
 
 Uploads use the [tus 1.0.0](https://tus.io/protocols/resumable-upload)
 protocol ([ADR-008](../decisions/ADR-008-tus-uploads.md)), so use a tus client

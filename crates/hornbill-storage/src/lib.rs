@@ -166,6 +166,11 @@ pub fn export_path(export_id: impl fmt::Display) -> Result<RelPath, StorageError
     RelPath::new(format!("exports/{export_id}.mp4"))
 }
 
+/// The audio uploaded for a transcription: `transcriptions/{id}.wav`.
+pub fn transcription_audio_path(id: impl fmt::Display) -> Result<RelPath, StorageError> {
+    RelPath::new(format!("transcriptions/{id}.wav"))
+}
+
 /// Scratch file the render worker encodes into before the export is
 /// published with [`Storage::ingest`].
 pub fn export_staging_path(export_id: impl fmt::Display) -> Result<RelPath, StorageError> {

@@ -22,7 +22,7 @@ for tool in ffmpeg ffprobe; do
 done
 
 step "each role's binary is present and runs"
-for role in server media render; do
+for role in server media render ml; do
   out="$(docker run --rm --entrypoint "hornbill-$role" -e HORNBILL_ROLE="$role" hornbill:test 2>&1 || true)"
   # Without DATABASE_URL the binary must start and fail on config, not crash.
   echo "$out" | grep -q "DATABASE_URL is required" \

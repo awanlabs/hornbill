@@ -1,0 +1,13 @@
+# Machine learning on the GPU node: CUDA image, render worker alongside.
+publicUrl: https://hornbill.example.com
+postgres:
+  auth:
+    existingSecret: hornbill-postgres
+render:
+  enabled: true
+machineLearning:
+  enabled: true
+  backend: onnx
+  preload: faster-whisper:whisper-small
+  nodeSelector:
+    kubernetes.io/hostname: haziq-homelab

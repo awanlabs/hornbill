@@ -61,6 +61,14 @@ app.kubernetes.io/part-of: hornbill
 {{- printf "%s/%s:%s" .Values.render.image.registry .Values.render.image.repository (default .Chart.AppVersion .Values.render.image.tag) }}
 {{- end }}
 
+{{- define "hornbill.mlImage" -}}
+{{- $tag := default .Chart.AppVersion .Values.machineLearning.image.tag }}
+{{- if and .Values.machineLearning.gpu.enabled (not .Values.machineLearning.image.tag) }}
+{{- $tag = printf "%s-cuda" $tag }}
+{{- end }}
+{{- printf "%s/%s:%s" .Values.machineLearning.image.registry .Values.machineLearning.image.repository $tag }}
+{{- end }}
+
 {{- define "hornbill.publicUrl" -}}
 {{- required "publicUrl is required (e.g. https://hornbill.example.com)" .Values.publicUrl | trimSuffix "/" }}
 {{- end }}

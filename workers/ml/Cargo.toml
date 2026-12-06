@@ -1,0 +1,39 @@
+[package]
+name = "hornbill-ml"
+version.workspace = true
+description = "Hornbill ml worker: claims ml.transcribe jobs and calls the machine-learning service."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hornbill-ml"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+hornbill-config = { workspace = true }
+hornbill-core = { workspace = true }
+hornbill-db = { workspace = true }
+hornbill-queue = { workspace = true }
+hornbill-storage = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

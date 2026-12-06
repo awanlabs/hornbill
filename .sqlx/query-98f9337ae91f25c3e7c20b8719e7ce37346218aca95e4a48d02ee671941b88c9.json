@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE transcriptions\n        SET status = 'ready', progress = 1, language = COALESCE($2, language_requested),\n            segments = $3, finished_at = now()\n        WHERE id = $1 AND status = 'running'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "98f9337ae91f25c3e7c20b8719e7ce37346218aca95e4a48d02ee671941b88c9"
+}

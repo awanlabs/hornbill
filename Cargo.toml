@@ -5,6 +5,7 @@ members = [
     "server",
     "workers/media",
     "workers/render",
+    "workers/ml",
     "crates/*",
     # Forked from OpenCut: compositor and editor logic (web via WASM, native later)
     "rust/crates/*",
@@ -59,7 +60,9 @@ sqlx = { version = "0.9.1", default-features = false, features = ["chrono", "jso
 tempfile = "3"
 thiserror = "2.0.18"
 tokio = { version = "1.54.1", features = ["fs", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
-tokio-util = "0.7.20"
+tokio-util = { version = "0.7.20", features = ["io"] }
+# Plain HTTP to the in-cluster machine-learning service: no TLS stack needed.
+reqwest = { version = "0.13.5", default-features = false, features = ["stream", "multipart", "json"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["cors", "fs", "request-id", "trace", "util"] }
 tracing = "0.1.44"

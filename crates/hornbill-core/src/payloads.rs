@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AssetId, ExportId, JobKind};
+use crate::{AssetId, ExportId, JobKind, TranscriptionId};
 
 /// A payload that belongs to exactly one [`JobKind`].
 pub trait JobPayload: Serialize + for<'de> Deserialize<'de> + Send + 'static {
@@ -63,4 +63,14 @@ pub struct RenderExport {
 
 impl JobPayload for RenderExport {
     const KIND: JobKind = JobKind::RenderExport;
+}
+
+/// Transcribe an uploaded audio mix (`transcriptions` row).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MlTranscribe {
+    pub transcription_id: TranscriptionId,
+}
+
+impl JobPayload for MlTranscribe {
+    const KIND: JobKind = JobKind::MlTranscribe;
 }
