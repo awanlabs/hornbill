@@ -4,7 +4,9 @@
 //! Resolution order:
 //! 1. `HORNBILL_AUTH_MODE=dev`: the dev user (an admin)
 //! 2. `x-api-key` header: an API key
-//! 3. `hornbill_session` cookie: a browser session (sliding expiry)
+//! 3. `x-render-token` header: the chrome render engine reading an export's
+//!    media as its owner (read-only: GET/HEAD only)
+//! 4. `hornbill_session` cookie: a browser session (sliding expiry)
 //!
 //! The pure building blocks (hashing, tokens, cookies, origin check, rate
 //! limiting) live in the submodules and are unit-tested.
@@ -22,13 +24,14 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use hornbill_core::UserId;
-use hornbill_db::{api_keys, sessions};
+use hornbill_db::{api_keys, render_tokens, sessions};
 use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::state::{AppState, Auth};
 
 pub const API_KEY_HEADER: &str = "x-api-key";
+pub const RENDER_TOKEN_HEADER: &str = "x-render-token";
 
 /// How the current request was authenticated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +39,8 @@ pub enum Via {
     Dev,
     Session(Uuid),
     ApiKey(Uuid),
+    /// Render worker's headless browser; read-only.
+    RenderToken,
 }
 
 /// The authenticated caller.
@@ -68,6 +73,9 @@ impl FromRequestParts<AppState> for Identity {
         let identity = resolve(&parts.headers, state)
             .await?
             .ok_or_else(|| ApiError::unauthorized("sign in to continue"))?;
+        if identity.via == Via::RenderToken && !matches!(parts.method, Method::GET | Method::HEAD) {
+            return Err(ApiError::forbidden("render tokens are read-only"));
+        }
         parts.extensions.insert(identity);
         Ok(identity)
     }
@@ -122,6 +130,20 @@ pub async fn resolve(headers: &HeaderMap, state: &AppState) -> Result<Option<Ide
             user_id: owner.user_id,
             is_admin: owner.is_admin,
             via: Via::ApiKey(owner.key_id),
+        }));
+    }
+
+    if let Some(token) = headers
+        .get(RENDER_TOKEN_HEADER)
+        .and_then(|v| v.to_str().ok())
+    {
+        let owner = render_tokens::find_owner(&state.db, token)
+            .await?
+            .ok_or_else(|| ApiError::unauthorized("invalid or expired render token"))?;
+        return Ok(Some(Identity {
+            user_id: owner,
+            is_admin: false,
+            via: Via::RenderToken,
         }));
     }
 

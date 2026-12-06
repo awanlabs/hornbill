@@ -170,6 +170,8 @@ impl RenderExportHandler {
                 .render(
                     RenderInput {
                         export_id: export.id,
+                        project_id: export.project_id,
+                        owner_id: export.owner_id,
                         document,
                         preset: &preset,
                         cancel: ctx.cancellation(),

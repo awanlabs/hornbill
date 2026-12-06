@@ -1,6 +1,6 @@
 # Release: build the container images and push them to GitHub Container
-# Registry under the repository owner (ghcr.io/awanlabs/hornbill-server and
-# ghcr.io/awanlabs/hornbill-web), using the workflow's own GITHUB_TOKEN.
+# Registry under the repository owner (ghcr.io/awanlabs/hornbill-server,
+# hornbill-render and hornbill-web), using the workflow's own GITHUB_TOKEN.
 # Skipped on forks, so pushing to a fork's main publishes nothing.
 #
 # Image tags (see docs/releasing.md):
@@ -73,9 +73,15 @@ jobs:
         include:
           - image: hornbill-server
             dockerfile: deploy/Dockerfile
+            target: runtime
             description: Hornbill API server and workers (HORNBILL_ROLE=server|media|render)
+          - image: hornbill-render
+            dockerfile: deploy/Dockerfile
+            target: render
+            description: Hornbill render worker with Chromium (server export, chrome engine)
           - image: hornbill-web
             dockerfile: web/Dockerfile
+            target: runner
             description: Hornbill web editor (Next.js)
     steps:
       - uses: actions/checkout@v4
@@ -110,6 +116,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -136,6 +143,7 @@ jobs:
 
             ```
             ghcr.io/${{ github.repository_owner }}/hornbill-server:${{ needs.verify.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/hornbill-render:${{ needs.verify.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/hornbill-web:${{ needs.verify.outputs.version }}
             ```
 

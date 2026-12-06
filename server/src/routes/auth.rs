@@ -428,7 +428,7 @@ async fn change_password(
     .await?;
     let keep = match identity.via {
         Via::Session(session_id) => Some(session_id),
-        Via::Dev | Via::ApiKey(_) => None,
+        Via::Dev | Via::ApiKey(_) | Via::RenderToken => None,
     };
     sessions::delete_for_user(&mut *tx, user.id, keep).await?;
     tx.commit().await?;

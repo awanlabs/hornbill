@@ -36,8 +36,8 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: render
-          image: {{ include "hornbill.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: {{ include "hornbill.renderImage" . }}
+          imagePullPolicy: {{ .Values.render.image.pullPolicy }}
           securityContext:
             {{- include "hornbill.containerSecurity" . | nindent 12 }}
           env:
@@ -50,6 +50,15 @@ spec:
               value: {{ .Values.render.engine | quote }}
             - name: HORNBILL_RENDER_ENCODER
               value: {{ .Values.render.encoder | quote }}
+            # The chrome engine opens the web app's /render page from here.
+            - name: HORNBILL_WEB_URL
+              value: {{ printf "http://%s-web:%v" (include "hornbill.fullname" .) .Values.web.service.port | quote }}
+            - name: HORNBILL_CHROME_GL
+              value: {{ .Values.render.chrome.gl | quote }}
+            {{- with .Values.render.chrome.extraFlags }}
+            - name: HORNBILL_CHROME_FLAGS
+              value: {{ . | quote }}
+            {{- end }}
             # GPU jobs (render, ML) on one node share a slot named after it.
             - name: HORNBILL_NODE_NAME
               valueFrom:

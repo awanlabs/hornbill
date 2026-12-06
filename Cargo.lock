@@ -851,10 +851,14 @@ dependencies = [
 name = "hornbill-db"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "base64 0.23.1",
  "chrono",
+ "getrandom 0.4.3",
  "hornbill-core",
  "serde_json",
+ "sha2",
  "sqlx",
+ "thiserror",
  "tokio",
  "uuid",
 ]
@@ -930,11 +934,16 @@ name = "hornbill-render"
 version = "0.1.0-alpha.1"
 dependencies = [
  "anyhow",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "getrandom 0.4.3",
  "hornbill-config",
  "hornbill-core",
  "hornbill-db",
  "hornbill-queue",
  "hornbill-storage",
+ "http-body-util",
  "serde",
  "serde_json",
  "sqlx",
@@ -942,6 +951,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-util",
+ "tower-http",
  "tracing",
 ]
 

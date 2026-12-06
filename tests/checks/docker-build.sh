@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
-# check: backend container image builds (deploy/Dockerfile) and its entrypoint works
+# check: backend images build (server and render targets), entrypoint works, Chromium decodes H.264
 need docker
 docker info >/dev/null 2>&1 || skip "the Docker daemon is not running"
 
@@ -28,3 +28,15 @@ for role in server media render; do
   echo "$out" | grep -q "DATABASE_URL is required" \
     || fail "hornbill-$role did not start correctly: $out"
 done
+
+step "render image (with Chromium) builds"
+docker build -f deploy/Dockerfile --target render -t hornbill-render:test .
+
+step "Chromium runs and decodes H.264 through WebCodecs (or exported video would be black)"
+docker run --rm --entrypoint chromium hornbill-render:test --version
+html='<script>VideoDecoder.isConfigSupported({codec:"avc1.42E01E",codedWidth:640,codedHeight:360}).then(r=>{document.title="h264:"+r.supported}).catch(e=>{document.title="h264:error"})</script>'
+out="$(docker run --rm --entrypoint chromium hornbill-render:test \
+  --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+  --virtual-time-budget=5000 --dump-dom "data:text/html,$html" 2>/dev/null || true)"
+echo "$out" | grep -o "h264:[a-z]*" || true
+echo "$out" | grep -q "h264:true" || fail "Chromium in the render image can't decode H.264 with WebCodecs"

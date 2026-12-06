@@ -179,7 +179,10 @@ others). How a request is authenticated is decided in `server/src/auth/` only:
 
 1. `HORNBILL_AUTH_MODE=dev`: the dev user (an admin), no credentials needed
 2. `x-api-key: hbk_…`: an API key (a wrong key is 401, never a fall-through)
-3. `hornbill_session` cookie: a browser session
+3. `x-render-token: hbr_…`: the chrome render engine's headless browser,
+   acting as the export's owner, **GET/HEAD only**, valid while the export
+   renders ([ADR-013](../decisions/ADR-013-render-engines.md))
+4. `hornbill_session` cookie: a browser session
 
 | `HORNBILL_AUTH_MODE` | Behaviour |
 |---|---|

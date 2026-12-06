@@ -39,6 +39,8 @@ if grep -q 'component: render' "$rendered/default-values.yaml"; then fail "rende
 grep -q 'runtimeClassName: nvidia' "$rendered/render-values.yaml" || fail "render should use the NVIDIA runtime class"
 grep -q 'nvidia.com/gpu: 1' "$rendered/render-values.yaml" || fail "render should request one GPU"
 grep -q 'compute,utility,video' "$rendered/render-values.yaml" || fail "render needs NVIDIA video capabilities for NVENC"
+grep -q 'ghcr.io/awanlabs/hornbill-render:' "$rendered/render-values.yaml" || fail "render should use the hornbill-render image (Chromium)"
+grep -q '"http://hornbill-web:3000"' "$rendered/render-values.yaml" || fail "render should reach the web app for the chrome engine"
 
 step "no duplicate keys (Kubernetes rejects them; helm doesn't notice)"
 python3 - "$rendered"/*.yaml <<'PY' || fail "rendered manifests contain duplicate keys"

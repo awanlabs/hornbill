@@ -9,12 +9,13 @@ It claims `render.export` jobs, renders the export's document snapshot with a
 
 | Engine | What | Status |
 |---|---|---|
-| `chrome` | Headless Chromium runs the editor's own exporter; frames piped to ffmpeg. Output matches the browser export | Default. Ships in PR 2 |
+| `chrome` | Headless Chromium runs the editor's own renderer (web app `/render/{id}`); raw frames posted to the worker, piped to ffmpeg. Output matches the browser export | Default |
 | `native` | Rust compositor (wgpu) reading the document directly | Experimental. Refuses documents it can't render faithfully |
 | `auto` | `native` when it supports the document, else `chrome` | |
 
-Until an engine ships, it's registered as unavailable: exports that need it
-fail with a clear message instead of waiting forever.
+An engine that can't run here (no Chromium, no `HORNBILL_WEB_URL`, native not
+built yet) is registered as unavailable: exports that need it fail with a
+clear message instead of waiting forever. How chrome works: ADR-013.
 
 ## Settings
 
@@ -25,6 +26,10 @@ fail with a clear message instead of waiting forever.
 | `HORNBILL_NODE_NAME` | hostname | names the GPU slot `gpu:<node>`; set from the Kubernetes node name |
 | `HORNBILL_GPU_SLOT` | derived | explicit slot name |
 | `HORNBILL_FFMPEG` | `ffmpeg` | |
+| `HORNBILL_WEB_URL` | unset | the web app as seen from this worker (chrome engine) |
+| `HORNBILL_CHROME` | `chromium` | Chromium binary |
+| `HORNBILL_CHROME_GL` | `swiftshader` | WebGL on the CPU, or `gpu` (Vulkan) |
+| `HORNBILL_CHROME_FLAGS` | empty | extra flags, e.g. `--log-level=0` to log the page's console |
 
 GPU jobs run one at a time per machine: the worker claims through the queue's
 concurrency slot `gpu:<node>`, which the ML worker shares (see
