@@ -1,6 +1,6 @@
 {
   "name": "@hornbill/sdk",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "license": "Apache-2.0",
   "description": "Typed client for the Hornbill API, generated from open-api/hornbill-openapi.json.",

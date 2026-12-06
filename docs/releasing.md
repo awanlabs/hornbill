@@ -21,8 +21,18 @@ Hornbill is **pre-alpha**. Versions follow [SemVer 2.0](https://semver.org):
 | `main` | yes | every merge to main |
 | `sha-<short>` | no | every build |
 
-Images: `ghcr.io/awanlabs/hornbill-server` (API server and workers) and
-`ghcr.io/awanlabs/hornbill-web`.
+Images:
+
+| Image | Contents |
+|---|---|
+| `ghcr.io/awanlabs/hornbill-server` | API server and the media and ml workers |
+| `ghcr.io/awanlabs/hornbill-render` | render worker (server image plus Chromium) |
+| `ghcr.io/awanlabs/hornbill-machine-learning` | ML service, CPU (`<version>`) and CUDA (`<version>-cuda`, channel tags too, e.g. `alpha-cuda`) |
+| `ghcr.io/awanlabs/hornbill-web` | web editor |
+
+The ML image's version lives in `machine-learning/pyproject.toml`;
+`script/bump-version.sh` sets it with the rest, and the Release workflow
+checks it against the tag.
 
 ## Cutting a release
 
