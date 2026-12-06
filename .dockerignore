@@ -16,5 +16,7 @@ web/.font-cache
 
 # Rust
 target
+# The image's own toolchain is used (see deploy/Dockerfile).
+rust-toolchain.toml
 rust/wasm/pkg
 .sqlx/*.tmp
