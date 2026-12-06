@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE transcriptions SET progress = $2 WHERE id = $1 AND status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae90817b390b31387774ff733a1c2bb23d0f9aa92f8ecff87b75c98144e418e3"
+}

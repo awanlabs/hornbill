@@ -86,6 +86,10 @@ define_id!(
     /// A server export of a project.
     ExportId
 );
+define_id!(
+    /// A server transcription (captions).
+    TranscriptionId
+);
 
 #[cfg(test)]
 mod tests {

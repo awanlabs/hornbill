@@ -6,4 +6,5 @@ pub mod exports;
 pub mod health;
 pub mod project_media;
 pub mod projects;
+pub mod transcriptions;
 pub mod uploads;

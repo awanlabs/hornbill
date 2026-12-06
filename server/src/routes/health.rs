@@ -3,7 +3,7 @@ use axum::extract::State;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use hornbill_core::{RenderCapabilities, RenderEngine, VideoEncoder, WorkerRole};
+use hornbill_core::{MlCapabilities, RenderCapabilities, RenderEngine, VideoEncoder, WorkerRole};
 use serde::Serialize;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -82,6 +82,31 @@ pub struct QueueHealth {
     pub depth: Option<i64>,
 }
 
+/// A speech-to-text backend, as the ml workers report it.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AsrBackendHealth {
+    pub name: String,
+    pub available: bool,
+    /// `cuda` or `cpu`.
+    pub device: Option<String>,
+    pub word_timestamps: bool,
+    pub experimental: bool,
+}
+
+/// What server transcription can do right now.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptionHealth {
+    /// Live ml workers (each with its machine-learning service).
+    pub workers: usize,
+    /// At least one backend is ready to take jobs.
+    pub available: bool,
+    pub default_backend: Option<String>,
+    pub backends: Vec<AsrBackendHealth>,
+    pub models: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct HealthResponse {
     pub status: HealthStatus,
@@ -92,6 +117,60 @@ pub struct HealthResponse {
     pub gpu: GpuStatus,
     /// `null` when the database is down.
     pub render: Option<RenderHealth>,
+    /// `null` when the database is down.
+    pub transcription: Option<TranscriptionHealth>,
+}
+
+/// Summarise live ml workers. Pure, so it's unit tested.
+fn summarise_ml(capabilities: &[MlCapabilities]) -> TranscriptionHealth {
+    let mut backends: Vec<AsrBackendHealth> = Vec::new();
+    let mut models: Vec<String> = Vec::new();
+    for caps in capabilities {
+        for backend in &caps.backends {
+            match backends.iter_mut().find(|known| known.name == backend.name) {
+                Some(known) => {
+                    known.available |= backend.available;
+                    // Prefer reporting a GPU when any worker has one.
+                    if backend.available && backend.device.as_deref() == Some("cuda") {
+                        known.device = Some("cuda".into());
+                    }
+                }
+                None => backends.push(AsrBackendHealth {
+                    name: backend.name.clone(),
+                    available: backend.available,
+                    device: backend.device.clone(),
+                    word_timestamps: backend.word_timestamps,
+                    experimental: backend.experimental,
+                }),
+            }
+        }
+        for model in &caps.models {
+            if !models.contains(model) {
+                models.push(model.clone());
+            }
+        }
+    }
+    TranscriptionHealth {
+        workers: capabilities.len(),
+        available: backends.iter().any(|backend| backend.available),
+        default_backend: capabilities
+            .first()
+            .map(|caps| caps.default_backend.clone()),
+        backends,
+        models,
+    }
+}
+
+async fn transcription_health(state: &AppState) -> Option<TranscriptionHealth> {
+    let workers =
+        hornbill_queue::live_workers(&state.db, Some(WorkerRole::Ml.as_str()), WORKER_TTL)
+            .await
+            .ok()?;
+    let capabilities: Vec<MlCapabilities> = workers
+        .into_iter()
+        .filter_map(|worker| serde_json::from_value(worker.capabilities).ok())
+        .collect();
+    Some(summarise_ml(&capabilities))
 }
 
 /// Summarise live render workers. Pure, so it's unit tested.
@@ -192,6 +271,11 @@ async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthRespon
     } else {
         None
     };
+    let transcription = if database_up {
+        transcription_health(&state).await
+    } else {
+        None
+    };
     let (status, code) = if database_up {
         (HealthStatus::Ok, StatusCode::OK)
     } else {
@@ -208,6 +292,7 @@ async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthRespon
         queue: QueueHealth { depth },
         gpu: render.as_ref().map_or(GpuStatus::Unknown, |(gpu, _)| *gpu),
         render: render.map(|(_, render)| render),
+        transcription,
     };
     (code, Json(body))
 }
@@ -276,6 +361,51 @@ mod tests {
             summarise(&[gpu_worker("gpu:a", true)], &[usage("gpu:a", 1)]).0,
             GpuStatus::Busy
         );
+    }
+
+    #[test]
+    fn transcription_health_merges_ml_workers() {
+        use hornbill_core::AsrBackendInfo;
+        assert!(!summarise_ml(&[]).available);
+        let backend = |name: &str, available: bool, device: &str| AsrBackendInfo {
+            name: name.into(),
+            available,
+            device: Some(device.into()),
+            word_timestamps: name == "faster-whisper",
+            experimental: name == "onnx",
+        };
+        let cpu = MlCapabilities {
+            service_version: "0.1.0".into(),
+            default_backend: "faster-whisper".into(),
+            backends: vec![
+                backend("faster-whisper", true, "cpu"),
+                backend("onnx", false, "cpu"),
+            ],
+            models: vec!["whisper-small".into()],
+            slot: Some("cpu:a".into()),
+        };
+        let gpu = MlCapabilities {
+            backends: vec![
+                backend("faster-whisper", true, "cuda"),
+                backend("onnx", true, "cuda"),
+            ],
+            models: vec!["whisper-small".into(), "whisper-large-v3-turbo".into()],
+            ..cpu.clone()
+        };
+        let health = summarise_ml(&[cpu, gpu]);
+        assert!(health.available);
+        assert_eq!(health.workers, 2);
+        assert_eq!(health.backends.len(), 2);
+        assert_eq!(health.backends[0].device.as_deref(), Some("cuda"));
+        assert!(
+            health.backends[1].available,
+            "onnx available on the GPU worker"
+        );
+        assert_eq!(
+            health.models,
+            vec!["whisper-small", "whisper-large-v3-turbo"]
+        );
+        assert_eq!(health.default_backend.as_deref(), Some("faster-whisper"));
     }
 
     #[test]

@@ -103,8 +103,22 @@ impl JobHandler for RenderExportHandler {
                 info!(export = %export.id, size, "export ready");
                 Ok(())
             }
-            Err(EngineError::Cancelled) => Ok(()),
-            Err(_) if ctx.cancellation().is_cancelled() => Ok(()),
+            // Cancelled by the user (the export is already `cancelled`, so the
+            // requeue changes nothing) or the worker is stopping (the job is
+            // retried, so the export goes back to `queued`). Never `Ok`: that
+            // would mark the job done with the export stuck in `rendering`.
+            Err(_) if ctx.cancellation().is_cancelled() => {
+                exports::requeue(pool, export.id, "interrupted (worker stopped)")
+                    .await
+                    .map_err(database)?;
+                Err(JobError::retryable("interrupted (worker stopped)"))
+            }
+            Err(EngineError::Cancelled) => {
+                exports::requeue(pool, export.id, "interrupted")
+                    .await
+                    .map_err(database)?;
+                Err(JobError::retryable("interrupted"))
+            }
             Err(err) if err.is_retryable() && ctx.attempt < ctx.max_attempts => {
                 warn!(export = %export.id, error = %err, "render failed; will retry");
                 exports::requeue(pool, export.id, &err.to_string())

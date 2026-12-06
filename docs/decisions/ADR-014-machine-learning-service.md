@@ -33,6 +33,10 @@ hardware and have different preferences between ONNX and CTranslate2.
 - **Models load on demand and unload when idle** (Immich's TTL). On a GPU the
   default TTL is **0**, so VRAM is freed as soon as the job (and its GPU slot)
   ends; on CPU it's 300 s.
+- **The Rust worker runs as a sidecar in the machine-learning pod.** It's on
+  the same node, so its slot (`gpu:<node>`) is the render worker's slot, and
+  it reaches the service on `127.0.0.1`. The service needs no Kubernetes
+  Service and isn't reachable from the rest of the cluster.
 - **Streaming responses** (NDJSON: started, progress, heartbeat, then a result
   or an error). Long transcriptions report progress, and closing the
   connection stops decoding.

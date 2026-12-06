@@ -19,12 +19,12 @@ FROM chef AS builder
 COPY --from=planner /src/recipe.json recipe.json
 # Cache dependency builds separately from source changes.
 RUN cargo chef cook --release --recipe-path recipe.json \
-    --package hornbill-server --package hornbill-media --package hornbill-render
+    --package hornbill-server --package hornbill-media --package hornbill-render --package hornbill-ml
 COPY . .
 # Queries are checked against the committed .sqlx cache; no database needed.
 ENV SQLX_OFFLINE=true
 RUN cargo build --release --locked \
-    --package hornbill-server --package hornbill-media --package hornbill-render
+    --package hornbill-server --package hornbill-media --package hornbill-render --package hornbill-ml
 
 FROM debian:bookworm-slim AS runtime-base
 # ffmpeg/ffprobe: run by the media and render workers as child processes
@@ -35,7 +35,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --home-dir /data hornbill \
     && mkdir -p /data && chown hornbill:hornbill /data
-COPY --from=builder /src/target/release/hornbill-server /src/target/release/hornbill-media /src/target/release/hornbill-render /usr/local/bin/
+COPY --from=builder /src/target/release/hornbill-server /src/target/release/hornbill-media /src/target/release/hornbill-render /src/target/release/hornbill-ml /usr/local/bin/
 COPY deploy/entrypoint.sh /usr/local/bin/hornbill-entrypoint
 
 USER hornbill

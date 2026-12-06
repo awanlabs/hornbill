@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE transcriptions SET backend_used = $2 WHERE id = $1 AND status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "asr_backend",
+            "kind": {
+              "Enum": [
+                "faster-whisper",
+                "onnx"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8eb46130ce8b7fc2ae2f80cc63e88c28fc4ffb497f6c5091303cdf25c4941751"
+}

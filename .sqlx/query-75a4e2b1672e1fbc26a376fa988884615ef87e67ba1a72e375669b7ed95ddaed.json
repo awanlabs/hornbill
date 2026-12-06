@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE transcriptions SET status = 'failed', error = $2, finished_at = now()\n        WHERE id = $1 AND status IN ('queued', 'running')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "75a4e2b1672e1fbc26a376fa988884615ef87e67ba1a72e375669b7ed95ddaed"
+}

@@ -480,6 +480,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transcriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your transcriptions, newest first (up to 100; without segments). */
+        get: operations["listTranscriptions"];
+        put?: never;
+        /**
+         * Transcribe audio on the server. The body is a 16 kHz PCM WAV (the
+         *     editor's timeline mix); an ml worker picks it up.
+         */
+        post: operations["createTranscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transcriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A transcription, with its segments once ready. */
+        get: operations["getTranscription"];
+        put?: never;
+        post?: never;
+        /** Delete a transcription (cancelling it first if active) and its audio. */
+        delete: operations["deleteTranscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transcriptions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a queued or running transcription. */
+        post: operations["cancelTranscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/uploads": {
         parameters: {
             query?: never;
@@ -542,6 +598,26 @@ export interface components {
             /** @description First characters of the key, so you can tell keys apart. */
             prefix: string;
         };
+        /**
+         * @description Speech-to-text runtime in the machine-learning service.
+         * @enum {string}
+         */
+        AsrBackend: "faster-whisper" | "onnx";
+        /** @description A speech-to-text backend, as the ml workers report it. */
+        AsrBackendHealth: {
+            available: boolean;
+            /** @description `cuda` or `cpu`. */
+            device?: string | null;
+            experimental: boolean;
+            name: string;
+            wordTimestamps: boolean;
+        };
+        /**
+         * @description Whisper model sizes. The machine-learning service maps each to the right
+         *     weights per backend.
+         * @enum {string}
+         */
+        AsrModel: "whisper-tiny" | "whisper-small" | "whisper-medium" | "whisper-large-v3-turbo";
         AssetDetail: {
             asset: components["schemas"]["AssetSummary"];
             files: components["schemas"]["AssetFile"][];
@@ -820,6 +896,7 @@ export interface components {
             queue: components["schemas"]["QueueHealth"];
             render?: components["schemas"]["RenderHealth"] | null;
             status: components["schemas"]["HealthStatus"];
+            transcription?: components["schemas"]["TranscriptionHealth"] | null;
             /** @description Server version (crate version). */
             version: string;
         };
@@ -1055,6 +1132,67 @@ export interface components {
         };
         /** @enum {string} */
         TrackType: "video" | "text" | "audio" | "graphic" | "effect";
+        /** @description A transcribed segment, in seconds from the start of the audio. */
+        TranscriptSegment: {
+            /** Format: double */
+            end: number;
+            /** Format: double */
+            start: number;
+            text: string;
+            words?: components["schemas"]["TranscriptWord"][];
+        };
+        /** @description A word with its timing (faster-whisper only). */
+        TranscriptWord: {
+            /** Format: double */
+            end: number;
+            /** Format: double */
+            probability?: number | null;
+            /** Format: double */
+            start: number;
+            word: string;
+        };
+        /** @description A server transcription. */
+        Transcription: {
+            /** Format: float */
+            audioSeconds: number;
+            backendRequested?: components["schemas"]["AsrBackend"] | null;
+            backendUsed?: components["schemas"]["AsrBackend"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            error?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            id: components["schemas"]["TranscriptionId"];
+            /** @description Detected (or requested) language, once ready. */
+            language?: string | null;
+            /** @description `null`: detect. */
+            languageRequested?: string | null;
+            model: components["schemas"]["AsrModel"];
+            /** Format: float */
+            progress?: number | null;
+            projectId?: components["schemas"]["ProjectId"] | null;
+            /** @description The result, when `status` is `ready` (not included in listings). */
+            segments?: components["schemas"]["TranscriptSegment"][] | null;
+            status: components["schemas"]["TranscriptionStatus"];
+            wordTimestamps: boolean;
+        };
+        /** @description What server transcription can do right now. */
+        TranscriptionHealth: {
+            /** @description At least one backend is ready to take jobs. */
+            available: boolean;
+            backends: components["schemas"]["AsrBackendHealth"][];
+            defaultBackend?: string | null;
+            models: string[];
+            /** @description Live ml workers (each with its machine-learning service). */
+            workers: number;
+        };
+        /**
+         * Format: uuid
+         * @description A server transcription (captions).
+         */
+        TranscriptionId: string;
+        /** @enum {string} */
+        TranscriptionStatus: "queued" | "running" | "ready" | "failed" | "cancelled";
         /** @description Fields to change; omitted fields stay as they are. */
         UpdateUserRequest: {
             /** @description Disabled users can't sign in, and their sessions and API keys stop working. */
@@ -2442,6 +2580,236 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTranscriptions: {
+        parameters: {
+            query?: {
+                projectId?: components["schemas"]["ProjectId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcription"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createTranscription: {
+        parameters: {
+            query?: {
+                /** @description Whisper model (default `whisper-small`). */
+                model?: components["schemas"]["AsrModel"];
+                /** @description Backend; omit for the service default (`faster-whisper`). */
+                backend?: components["schemas"]["AsrBackend"];
+                /** @description ISO language code (e.g. `en`, `ms`); omit or `auto` to detect. */
+                language?: string;
+                /** @description Ask for word timestamps (faster-whisper only). */
+                wordTimestamps?: boolean;
+                /** @description The project these captions are for. */
+                projectId?: components["schemas"]["ProjectId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 16 kHz PCM WAV */
+        requestBody: {
+            content: {
+                "audio/wav": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcription"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Project not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not audio/wav */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a 16 kHz PCM WAV, too long, or bad options */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTranscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Transcription id */
+                id: components["schemas"]["TranscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcription"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteTranscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Transcription id */
+                id: components["schemas"]["TranscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelTranscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Transcription id */
+                id: components["schemas"]["TranscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcription"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Already finished */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

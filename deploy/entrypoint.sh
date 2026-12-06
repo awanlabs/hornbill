@@ -4,19 +4,15 @@ set -eu
 
 role="${HORNBILL_ROLE:-}"
 case "$role" in
-  server|media|render)
+  server|media|render|ml)
     exec "/usr/local/bin/hornbill-$role" "$@"
     ;;
-  ml)
-    echo "HORNBILL_ROLE=ml runs in the separate hornbill-ml (Python) image" >&2
-    exit 64
-    ;;
   "")
-    echo "HORNBILL_ROLE is not set (expected server, media or render)" >&2
+    echo "HORNBILL_ROLE is not set (expected server, media, render or ml)" >&2
     exit 64
     ;;
   *)
-    echo "unknown HORNBILL_ROLE=$role (expected server, media or render)" >&2
+    echo "unknown HORNBILL_ROLE=$role (expected server, media, render or ml)" >&2
     exit 64
     ;;
 esac

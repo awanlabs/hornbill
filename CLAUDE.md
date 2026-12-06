@@ -17,7 +17,7 @@ reintroduce OpenCut branding.
 | `server/` | Rust | axum API, `routes/*` + `error.rs` + `auth/` (sessions, API keys, CSRF); bin `openapi` prints the spec |
 | `workers/media`, `workers/render` | Rust | `JobHandler` impls run by `hornbill_queue::Worker` |
 | `machine-learning/` | Python | ML inference service (FastAPI, uv): faster-whisper (default) or ONNX backends; stateless (ADR-014) |
-| `workers/ml` | Rust | planned: claims `ml.transcribe`, holds the GPU slot, calls `machine-learning/` |
+| `workers/ml` | Rust | `hornbill-ml`: claims `ml.transcribe`, holds the GPU slot, streams audio to `machine-learning/` (sidecar in the ML pod) |
 | `crates/hornbill-core` | Rust | ids, `JobKind`, `WorkerRole`, job payloads (pure) |
 | `crates/hornbill-timeline` | Rust | project document model (= web `SerializedProject` v31), validation (pure) |
 | `crates/hornbill-db` | Rust | pool, `migrations/`, repositories (`impl PgExecutor`) |

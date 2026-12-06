@@ -41,6 +41,11 @@ grep -q 'nvidia.com/gpu: 1' "$rendered/render-values.yaml" || fail "render shoul
 grep -q 'compute,utility,video' "$rendered/render-values.yaml" || fail "render needs NVIDIA video capabilities for NVENC"
 grep -q 'ghcr.io/awanlabs/hornbill-render:' "$rendered/render-values.yaml" || fail "render should use the hornbill-render image (Chromium)"
 grep -q '"http://hornbill-web:3000"' "$rendered/render-values.yaml" || fail "render should reach the web app for the chrome engine"
+if grep -q 'component: machine-learning' "$rendered/default-values.yaml"; then fail "machine learning is off by default"; fi
+grep -q 'hornbill-machine-learning:.*-cuda' "$rendered/ml-values.yaml" || fail "GPU machine learning should use the -cuda image"
+grep -q 'value: ml$' "$rendered/ml-values.yaml" || fail "the ml worker sidecar should run HORNBILL_ROLE=ml"
+grep -q 'http://127.0.0.1:3003' "$rendered/ml-values.yaml" || fail "the ml worker should call the service over localhost"
+grep -q 'hornbill-ml-cache' "$rendered/ml-values.yaml" || fail "the model cache PVC is missing"
 
 step "no duplicate keys (Kubernetes rejects them; helm doesn't notice)"
 python3 - "$rendered"/*.yaml <<'PY' || fail "rendered manifests contain duplicate keys"

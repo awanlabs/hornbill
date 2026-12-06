@@ -1633,6 +1633,327 @@
         }
       }
     },
+    "/api/transcriptions": {
+      "get": {
+        "tags": [
+          "transcriptions"
+        ],
+        "summary": "Your transcriptions, newest first (up to 100; without segments).",
+        "operationId": "listTranscriptions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Transcription"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "transcriptions"
+        ],
+        "summary": "Transcribe audio on the server. The body is a 16 kHz PCM WAV (the\neditor's timeline mix); an ml worker picks it up.",
+        "operationId": "createTranscription",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Whisper model (default `whisper-small`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AsrModel"
+            }
+          },
+          {
+            "name": "backend",
+            "in": "query",
+            "description": "Backend; omit for the service default (`faster-whisper`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AsrBackend"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "ISO language code (e.g. `en`, `ms`); omit or `auto` to detect.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "wordTimestamps",
+            "in": "query",
+            "description": "Ask for word timestamps (faster-whisper only).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "description": "The project these captions are for.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "16 kHz PCM WAV",
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcription"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not audio/wav",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a 16 kHz PCM WAV, too long, or bad options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transcriptions/{id}": {
+      "get": {
+        "tags": [
+          "transcriptions"
+        ],
+        "summary": "A transcription, with its segments once ready.",
+        "operationId": "getTranscription",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Transcription id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TranscriptionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcription"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "transcriptions"
+        ],
+        "summary": "Delete a transcription (cancelling it first if active) and its audio.",
+        "operationId": "deleteTranscription",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Transcription id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TranscriptionId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transcriptions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "transcriptions"
+        ],
+        "summary": "Stop a queued or running transcription.",
+        "operationId": "cancelTranscription",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Transcription id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TranscriptionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcription"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/uploads": {
       "post": {
         "tags": [
@@ -2023,6 +2344,55 @@
             "description": "First characters of the key, so you can tell keys apart."
           }
         }
+      },
+      "AsrBackend": {
+        "type": "string",
+        "description": "Speech-to-text runtime in the machine-learning service.",
+        "enum": [
+          "faster-whisper",
+          "onnx"
+        ]
+      },
+      "AsrBackendHealth": {
+        "type": "object",
+        "description": "A speech-to-text backend, as the ml workers report it.",
+        "required": [
+          "name",
+          "available",
+          "wordTimestamps",
+          "experimental"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`cuda` or `cpu`."
+          },
+          "experimental": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "wordTimestamps": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AsrModel": {
+        "type": "string",
+        "description": "Whisper model sizes. The machine-learning service maps each to the right\nweights per backend.",
+        "enum": [
+          "whisper-tiny",
+          "whisper-small",
+          "whisper-medium",
+          "whisper-large-v3-turbo"
+        ]
       },
       "AssetDetail": {
         "type": "object",
@@ -2940,6 +3310,17 @@
           "status": {
             "$ref": "#/components/schemas/HealthStatus"
           },
+          "transcription": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TranscriptionHealth",
+                "description": "`null` when the database is down."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "string",
             "description": "Server version (crate version)."
@@ -3801,6 +4182,226 @@
           "effect"
         ]
       },
+      "TranscriptSegment": {
+        "type": "object",
+        "description": "A transcribed segment, in seconds from the start of the audio.",
+        "required": [
+          "start",
+          "end",
+          "text"
+        ],
+        "properties": {
+          "end": {
+            "type": "number",
+            "format": "double"
+          },
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranscriptWord"
+            }
+          }
+        }
+      },
+      "TranscriptWord": {
+        "type": "object",
+        "description": "A word with its timing (faster-whisper only).",
+        "required": [
+          "start",
+          "end",
+          "word"
+        ],
+        "properties": {
+          "end": {
+            "type": "number",
+            "format": "double"
+          },
+          "probability": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "word": {
+            "type": "string"
+          }
+        }
+      },
+      "Transcription": {
+        "type": "object",
+        "description": "A server transcription.",
+        "required": [
+          "id",
+          "model",
+          "wordTimestamps",
+          "status",
+          "audioSeconds",
+          "createdAt"
+        ],
+        "properties": {
+          "audioSeconds": {
+            "type": "number",
+            "format": "float"
+          },
+          "backendRequested": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AsrBackend",
+                "description": "`null`: the machine-learning service's default."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backendUsed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AsrBackend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/TranscriptionId"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Detected (or requested) language, once ready."
+          },
+          "languageRequested": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null`: detect."
+          },
+          "model": {
+            "$ref": "#/components/schemas/AsrModel"
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "projectId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "segments": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TranscriptSegment"
+            },
+            "description": "The result, when `status` is `ready` (not included in listings)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TranscriptionStatus"
+          },
+          "wordTimestamps": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TranscriptionHealth": {
+        "type": "object",
+        "description": "What server transcription can do right now.",
+        "required": [
+          "workers",
+          "available",
+          "backends",
+          "models"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "At least one backend is ready to take jobs."
+          },
+          "backends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AsrBackendHealth"
+            }
+          },
+          "defaultBackend": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workers": {
+            "type": "integer",
+            "description": "Live ml workers (each with its machine-learning service).",
+            "minimum": 0
+          }
+        }
+      },
+      "TranscriptionId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "A server transcription (captions)."
+      },
+      "TranscriptionStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "ready",
+          "failed",
+          "cancelled"
+        ]
+      },
       "UpdateUserRequest": {
         "type": "object",
         "description": "Fields to change; omitted fields stay as they are.",
@@ -3998,6 +4599,10 @@
     {
       "name": "exports",
       "description": "Server-side export (render on a GPU worker)"
+    },
+    {
+      "name": "transcriptions",
+      "description": "Server-side speech-to-text for captions"
     },
     {
       "name": "server",

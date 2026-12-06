@@ -46,6 +46,7 @@ pub use state::{AppState, Auth};
         (name = "api-keys", description = "API keys for scripts, mobile and MCP clients"),
         (name = "admin", description = "User management (admins only)"),
         (name = "exports", description = "Server-side export (render on a GPU worker)"),
+        (name = "transcriptions", description = "Server-side speech-to-text for captions"),
         (name = "server", description = "Server status"),
         (name = "projects", description = "Projects and their timeline documents"),
         (name = "uploads", description = "Resumable uploads (tus 1.0.0)"),
@@ -88,7 +89,8 @@ fn api_router() -> OpenApiRouter<AppState> {
             .merge(routes::project_media::router())
             .merge(routes::uploads::router())
             .merge(routes::assets::router())
-            .merge(routes::exports::router()),
+            .merge(routes::exports::router())
+            .merge(routes::transcriptions::router()),
     )
 }
 

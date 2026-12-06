@@ -17,6 +17,7 @@ pub mod project_media;
 pub mod projects;
 pub mod render_tokens;
 pub mod sessions;
+pub mod transcriptions;
 pub mod uploads;
 pub mod users;
 

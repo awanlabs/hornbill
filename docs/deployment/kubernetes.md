@@ -116,6 +116,29 @@ by default; try `render.chrome.gl: gpu` on the NVIDIA node for speed. To see
 the render page's console, set `render.chrome.extraFlags: --log-level=0` and
 `render.logLevel: info,hornbill_render::chromium=debug`.
 
+## Server transcription (machine learning)
+
+Off by default (`machineLearning.enabled`). One pod runs the Python
+machine-learning service (`hornbill-machine-learning`, the `-cuda` tag when
+`machineLearning.gpu.enabled`) and the Rust ml worker as a sidecar. The
+worker claims transcription jobs in the same GPU slot as the render worker,
+so they never use the GPU at the same time.
+
+```yaml
+machineLearning:
+  enabled: true
+  backend: faster-whisper      # or onnx (experimental, the browser's models)
+  preload: ""                  # e.g. faster-whisper:whisper-small
+  nodeSelector:
+    kubernetes.io/hostname: haziq-homelab
+```
+
+Models download on first use into the `hornbill-ml-cache` PVC (20 Gi). On a
+GPU each model unloads right after its job (`modelTtl` empty), giving the 3 GB
+back to the render worker. Check it with
+`curl -s https://<host>/hornbill-api/api/health`: `transcription.available`
+should be true and the backends should show `device: cuda`.
+
 ## Values you'll likely touch
 
 | Value | Default | Notes |
