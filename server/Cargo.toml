@@ -1,6 +1,6 @@
 [package]
 name = "hornbill-server"
-version = "0.1.0"
+version.workspace = true
 description = "Hornbill HTTP API (axum). Source of the OpenAPI spec."
 edition.workspace = true
 license.workspace = true

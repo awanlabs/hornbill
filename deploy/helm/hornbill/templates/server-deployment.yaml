@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hornbill.fullname" . }}-server
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  # One replica: rate limiting and in-progress uploads live in memory.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "server") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hornbill.labels" . | nindent 8 }}
+        {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "server") | nindent 8 }}
+      {{- with .Values.server.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "hornbill.rustPodSecurity" . | nindent 8 }}
+      containers:
+        - name: server
+          image: {{ include "hornbill.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "hornbill.containerSecurity" . | nindent 12 }}
+          env:
+            - name: HORNBILL_ROLE
+              value: server
+            {{- include "hornbill.databaseEnv" . | trim | nindent 12 }}
+            - name: HORNBILL_AUTH_MODE
+              value: {{ .Values.server.authMode | quote }}
+            - name: HORNBILL_PUBLIC_URL
+              value: {{ include "hornbill.publicUrl" . | quote }}
+            - name: HORNBILL_COOKIE_SECURE
+              value: {{ include "hornbill.cookieSecure" . | quote }}
+            - name: HORNBILL_STORAGE_ROOT
+              value: /data
+            {{- with .Values.server.maxUploadBytes }}
+            - name: HORNBILL_MAX_UPLOAD_BYTES
+              value: {{ . | quote }}
+            {{- end }}
+            - name: HORNBILL_LOG_FORMAT
+              value: json
+            - name: RUST_LOG
+              value: {{ .Values.server.logLevel | quote }}
+            {{- with .Values.server.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 3283
+          # Migrations run at startup; allow time on the first boot.
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          # Health answers 503 while Postgres is down; restarting wouldn't help.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          volumeMounts:
+            - name: library
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+      volumes:
+        - name: library
+          persistentVolumeClaim:
+            claimName: {{ include "hornbill.libraryClaim" . }}
+      {{- with .Values.server.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

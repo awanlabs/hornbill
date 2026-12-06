@@ -6,19 +6,8 @@ const nextConfig: NextConfig = {
 		removeConsole: process.env.NODE_ENV === "production",
 	},
 	reactStrictMode: true,
-	// Proxy the Hornbill API under the web origin, so the browser never makes
-	// cross-origin requests (no CORS, and cookies will just work once auth
-	// lands). Enabled when NEXT_PUBLIC_HORNBILL_API_URL is set.
-	async rewrites() {
-		const apiUrl = process.env.NEXT_PUBLIC_HORNBILL_API_URL;
-		if (!apiUrl) return [];
-		return [
-			{
-				source: "/hornbill-api/:path*",
-				destination: `${apiUrl.replace(/\/+$/, "")}/:path*`,
-			},
-		];
-	},
+	// The Hornbill API is proxied under /hornbill-api by a route handler
+	// (src/app/hornbill-api), which reads HORNBILL_API_URL at runtime.
 	productionBrowserSourceMaps: true,
 	output: "standalone",
 	images: {

@@ -1,6 +1,6 @@
 [package]
 name = "hornbill-media"
-version = "0.1.0"
+version.workspace = true
 description = "Hornbill media worker: probe, proxies, thumbnails, waveforms (CPU)."
 edition.workspace = true
 license.workspace = true

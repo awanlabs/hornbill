@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "$0")/../lib.sh"
+# check: Helm chart lints and renders valid manifests for each ci/ values file
+need helm
+CHART=deploy/helm/hornbill
+KUBE_VERSION=1.31.0
+
+step "helm lint (strict)"
+for values in "$CHART"/ci/*.yaml; do
+  helm lint --strict "$CHART" -f "$values" >/dev/null || fail "helm lint failed for $values"
+done
+
+step "required values fail with a clear message"
+out="$(helm template t "$CHART" 2>&1 || true)"
+echo "$out" | grep -q "publicUrl is required" || fail "missing publicUrl did not fail: $out"
+out="$(helm template t "$CHART" --set publicUrl=https://x.example 2>&1 || true)"
+echo "$out" | grep -q "postgres.auth.existingSecret" || fail "missing Postgres password did not fail: $out"
+
+rendered="$(mktemp -d)"
+trap 'rm -rf "$rendered"' EXIT
+for values in "$CHART"/ci/*.yaml; do
+  name="$(basename "$values" .yaml)"
+  helm template hornbill "$CHART" -f "$values" --kube-version "$KUBE_VERSION" > "$rendered/$name.yaml" \
+    || fail "helm template failed for $values"
+done
+
+step "rendered output is what each values file asks for"
+grep -q 'value: "true"' "$rendered/default-values.yaml" || fail "https publicUrl should make the cookie Secure"
+grep -q 'value: "false"' "$rendered/ingress-values.yaml" || fail "http publicUrl should disable the Secure cookie"
+grep -q 'podAffinity' "$rendered/default-values.yaml" || fail "RWO library should co-schedule media with the server"
+if grep -q 'podAffinity' "$rendered/external-db-values.yaml"; then fail "RWX library should not force co-scheduling"; fi
+if grep -q 'kind: StatefulSet' "$rendered/external-db-values.yaml"; then fail "postgres.enabled=false still renders Postgres"; fi
+grep -q 'kind: Ingress' "$rendered/ingress-values.yaml" || fail "ingress.enabled did not render an Ingress"
+if grep -q 'kind: CronJob' "$rendered/ingress-values.yaml"; then fail "backup.enabled=false still renders the CronJob"; fi
+
+if command -v kubeconform >/dev/null 2>&1; then
+  step "kubeconform (Kubernetes $KUBE_VERSION schemas)"
+  kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION" "$rendered"/*.yaml
+else
+  echo "kubeconform not installed: skipping schema validation"
+fi

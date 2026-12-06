@@ -1,0 +1,20 @@
+{{- if not .Values.library.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "hornbill.libraryClaim" . }}
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+  annotations:
+    # Uploaded media survives `helm uninstall`.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - {{ .Values.library.accessMode }}
+  {{- with .Values.library.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.library.size }}
+{{- end }}

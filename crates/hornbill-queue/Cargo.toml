@@ -1,6 +1,6 @@
 [package]
 name = "hornbill-queue"
-version = "0.1.0"
+version.workspace = true
 description = "Postgres job queue (FOR UPDATE SKIP LOCKED + LISTEN/NOTIFY) and worker runtime."
 edition.workspace = true
 license.workspace = true

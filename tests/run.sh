@@ -21,10 +21,10 @@ LOG_DIR="$ROOT/tests/.logs"
 group_members() {
   case "$1" in
     quick) echo "rust-fmt web-typecheck sdk-typecheck brand" ;;
-    lint) echo "rust-fmt rust-clippy web-lint brand licenses" ;;
-    build) echo "rust-build wasm-build web-build docker-build" ;;
+    lint) echo "rust-fmt rust-clippy web-lint brand licenses helm" ;;
+    build) echo "rust-build wasm-build web-build docker-build docker-build-web" ;;
     test) echo "rust-test sqlx-cache web-test openapi-fresh" ;;
-    all) echo "rust-fmt rust-clippy web-lint brand licenses rust-build wasm-build web-typecheck sdk-typecheck web-build rust-test sqlx-cache web-test openapi-fresh docker-build" ;;
+    all) echo "rust-fmt rust-clippy web-lint brand licenses rust-build wasm-build web-typecheck sdk-typecheck web-build rust-test sqlx-cache web-test openapi-fresh helm docker-build docker-build-web" ;;
     *) return 1 ;;
   esac
 }

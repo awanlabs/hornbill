@@ -1,18 +1,26 @@
 import { createHornbillClient, type HornbillClient } from "@hornbill/sdk";
 
 /**
- * Same-origin path that Next.js rewrites to the Hornbill API (see
- * `next.config.ts`), so the browser never makes cross-origin requests and
- * the session cookie is sent automatically.
+ * Same-origin path proxied to the Hornbill API by the route handler in
+ * `src/app/hornbill-api`, so the browser never makes cross-origin requests
+ * and the session cookie is sent automatically.
  */
 export const HORNBILL_API_PROXY_PATH = "/hornbill-api";
 
 /** Fired on `window` when the API answers 401 outside the auth endpoints. */
 export const UNAUTHORIZED_EVENT = "hornbill:unauthorized";
 
-/** Projects, media and accounts live on the server when an API URL is set. */
+/**
+ * Projects, media and accounts live on the server. Inlined at build time:
+ * published images set `NEXT_PUBLIC_HORNBILL_SERVER_MODE=true` (the API
+ * address itself is runtime config, `HORNBILL_API_URL`); for `bun dev:web`
+ * setting `NEXT_PUBLIC_HORNBILL_API_URL` is enough.
+ */
 export function isServerEnabled(): boolean {
-	return Boolean(process.env.NEXT_PUBLIC_HORNBILL_API_URL);
+	return (
+		process.env.NEXT_PUBLIC_HORNBILL_SERVER_MODE === "true" ||
+		Boolean(process.env.NEXT_PUBLIC_HORNBILL_API_URL)
+	);
 }
 
 /** Whether a 401 from this URL means "your session ended". */

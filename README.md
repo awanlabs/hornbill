@@ -7,8 +7,10 @@
 <p align="center">High performance self-hosted video editing, made simple.</p>
 
 > [!WARNING]
-> Hornbill is in early development. Expect breaking changes, and don't rely on it
-> as the only copy of your videos.
+> Hornbill is **pre-alpha** (`0.1.0-alpha.x`). Expect breaking changes between
+> releases, read the release notes before upgrading, and don't rely on it as
+> the only copy of your videos. See [releasing](docs/releasing.md) for how
+> versions and image tags work.
 
 Hornbill turns a home server into a video studio for everyone in the house.
 Upload clips from any device, trim them, add captions automatically, and export
@@ -44,7 +46,7 @@ the browser takes over. Your videos stay on hardware you control.
 | `workers/`  | Background workers: `media` (probe, proxies), `render` (GPU export), `ml` (captions) | Rust / Python |
 | `crates/`   | Shared Rust crates: domain, timeline model, db, job queue, storage                   | Rust          |
 | `open-api/` | Generated OpenAPI spec and SDKs                                                      | JSON / TS     |
-| `deploy/`   | Docker Compose and (later) Kubernetes manifests                                      |               |
+| `deploy/`   | Docker Compose, Helm chart, ArgoCD example                                            |               |
 | `docs/`     | Architecture docs and decision records                                               |               |
 
 See [`docs/`](docs/README.md) for the architecture, decisions and roadmap.
@@ -77,6 +79,9 @@ under Settings. Before exposing a server, set `HORNBILL_PUBLIC_URL` to the
 address people use (it turns on the CSRF origin check).
 
 Or run the backend in containers: `docker compose -f deploy/docker-compose.yml up -d server media`.
+
+To run it on Kubernetes, see [docs/deployment/kubernetes.md](docs/deployment/kubernetes.md)
+(Helm chart, images on `ghcr.io`, ArgoCD).
 
 ## Contributing
 

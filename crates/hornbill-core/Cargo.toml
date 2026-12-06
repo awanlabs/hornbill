@@ -1,6 +1,6 @@
 [package]
 name = "hornbill-core"
-version = "0.1.0"
+version.workspace = true
 description = "Hornbill domain types: IDs, job kinds, worker roles. Pure: no I/O."
 edition.workspace = true
 license.workspace = true

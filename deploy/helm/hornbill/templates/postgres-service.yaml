@@ -1,0 +1,17 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hornbill.postgres.host" . }}
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+  selector:
+    {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+{{- end }}

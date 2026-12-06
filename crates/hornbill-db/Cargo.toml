@@ -1,6 +1,6 @@
 [package]
 name = "hornbill-db"
-version = "0.1.0"
+version.workspace = true
 description = "Postgres pool, migrations and repositories for Hornbill."
 edition.workspace = true
 license.workspace = true

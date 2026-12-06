@@ -1,0 +1,143 @@
+# Release: build the container images and push them to GitHub Container
+# Registry under the repository owner (ghcr.io/awanlabs/hornbill-server and
+# ghcr.io/awanlabs/hornbill-web), using the workflow's own GITHUB_TOKEN.
+# Skipped on forks, so pushing to a fork's main publishes nothing.
+#
+# Image tags (see docs/releasing.md):
+#   merge to main          → main, sha-<short>
+#   tag v0.1.0-alpha.2     → 0.1.0-alpha.2, alpha, sha-<short>     (GitHub pre-release)
+#   tag v0.1.0-rc.1        → 0.1.0-rc.1, rc, sha-<short>           (GitHub pre-release)
+#   tag v0.1.0             → 0.1.0, 0.1, latest, sha-<short>       (GitHub release)
+# `latest` only ever points at a stable release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # A release tag must match the version in the code (script/bump-version.sh).
+  verify:
+    name: Verify version
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
+      channel: ${{ steps.check.outputs.channel }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        shell: bash
+        run: |
+          code="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          echo "version in Cargo.toml: $code"
+          echo "version=$code" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "channel=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="${GITHUB_REF_NAME#v}"
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$'
+          [[ "$tag" =~ $semver ]] || { echo "::error::tag $GITHUB_REF_NAME is not vX.Y.Z[-alpha|beta|rc.N]"; exit 1; }
+          [[ "$tag" == "$code" ]] || { echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $code (run script/bump-version.sh first)"; exit 1; }
+          for file in web/package.json open-api/typescript-sdk/package.json; do
+            grep -q "\"version\": \"$code\"" "$file" || { echo "::error::$file is not at $code"; exit 1; }
+          done
+          grep -q "^appVersion: \"$code\"" deploy/helm/hornbill/Chart.yaml || { echo "::error::Chart.yaml appVersion is not $code"; exit 1; }
+          channel="${BASH_REMATCH[5]}"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          if [ -n "$channel" ]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+  image:
+    name: ${{ matrix.image }}
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: hornbill-server
+            dockerfile: deploy/Dockerfile
+            description: Hornbill API server and workers (HORNBILL_ROLE=server|media|render)
+          - image: hornbill-web
+            dockerfile: web/Dockerfile
+            description: Hornbill web editor (Next.js)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          # `latest` is set explicitly below, for stable releases only.
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.verify.outputs.prerelease == 'false' }}
+            type=raw,value=${{ needs.verify.outputs.channel }},enable=${{ needs.verify.outputs.channel != '' }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && needs.verify.outputs.prerelease == 'false' }}
+            type=sha,prefix=sha-,format=short
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # Release notes are generated from merged PRs, grouped by label
+  # (.github/release.yml).
+  github-release:
+    name: GitHub release
+    needs: [verify, image]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          body: |
+            ## Images
+
+            ```
+            ghcr.io/${{ github.repository_owner }}/hornbill-server:${{ needs.verify.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/hornbill-web:${{ needs.verify.outputs.version }}
+            ```
+
+            Helm: the chart at this tag installs these images by default (its
+            `appVersion` is `${{ needs.verify.outputs.version }}`).

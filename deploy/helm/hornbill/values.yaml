@@ -1,0 +1,158 @@
+# Hornbill Helm chart. Required: publicUrl, and a Postgres password
+# (postgres.auth.existingSecret or postgres.auth.password).
+
+# -- Address people type in the browser, scheme included, e.g.
+# https://hornbill.example.com. Sets HORNBILL_PUBLIC_URL (CSRF origin check)
+# and makes the session cookie Secure when it is https.
+publicUrl: ""
+
+# -- Rust image: API server and workers (HORNBILL_ROLE picks the binary).
+image:
+  registry: ghcr.io
+  repository: awanlabs/hornbill-server
+  # -- Defaults to the chart's appVersion (e.g. 0.1.0-alpha.1). Other
+  # options: a channel (alpha, beta, rc, latest; use pullPolicy Always),
+  # main (every merge), or sha-<short>.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# -- Next.js web editor image.
+webImage:
+  registry: ghcr.io
+  repository: awanlabs/hornbill-web
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# -- Only needed if the images are private.
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# -- Labels added to every resource.
+commonLabels: {}
+
+server:
+  # -- local (accounts; default) or dev (no sign-in, never expose).
+  authMode: local
+  # -- Largest accepted upload in bytes (HORNBILL_MAX_UPLOAD_BYTES). Empty = server default (20 GiB).
+  maxUploadBytes: ""
+  # -- RUST_LOG filter.
+  logLevel: info
+  # The server runs as a single replica: login rate limiting and in-progress
+  # uploads are tracked in memory.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+  extraEnv: []
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  service:
+    type: ClusterIP
+    port: 3283
+
+media:
+  enabled: true
+  logLevel: info
+  # ffmpeg transcodes 720p proxies here; give it room.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      memory: 4Gi
+  extraEnv: []
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  # -- Extra affinity rules. While library.accessMode is ReadWriteOnce the
+  # chart already requires media to run on the server's node.
+  affinity: {}
+
+web:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # -- Optional secret with any of FREESOUND_CLIENT_ID, FREESOUND_API_KEY,
+  # UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN (sound search).
+  # Without it, sound search is simply unavailable.
+  soundSearchSecret: ""
+  extraEnv: []
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  service:
+    type: ClusterIP
+    port: 3000
+
+# -- Optional Ingress for the web editor (the API is reached through it at
+# /hornbill-api). Skip it if you use a Cloudflare Tunnel pointed at the web
+# Service. The host is taken from publicUrl.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # -- e.g. [{ secretName: hornbill-tls }] (hosts default to publicUrl's host)
+  tls: []
+
+# -- Originals, proxies, thumbnails and waveforms (mounted at /data in the
+# server and media pods). Kept when the release is uninstalled.
+library:
+  existingClaim: ""
+  storageClass: ""
+  # -- ReadWriteOnce: server and media are scheduled on the same node.
+  # ReadWriteMany (NFS, Longhorn RWX): they may run anywhere.
+  accessMode: ReadWriteOnce
+  size: 200Gi
+
+# -- Bundled Postgres (a single StatefulSet). Set enabled=false and fill
+# externalDatabase to use your own.
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: "17"
+    pullPolicy: IfNotPresent
+  auth:
+    username: hornbill
+    database: hornbill
+    # -- Existing Secret holding the password (recommended; works with
+    # ArgoCD). Use URL-safe characters, e.g. `openssl rand -hex 24`.
+    existingSecret: ""
+    secretKey: password
+    # -- Or set the password here (the chart creates the Secret).
+    password: ""
+  storage:
+    storageClass: ""
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # -- Nightly pg_dump into its own volume (kept on uninstall).
+  backup:
+    enabled: true
+    schedule: "0 3 * * *"
+    keepDays: 14
+    storageClass: ""
+    size: 20Gi
+
+# -- Used when postgres.enabled=false: a Secret with the full DATABASE_URL.
+externalDatabase:
+  existingSecret: ""
+  secretKey: DATABASE_URL

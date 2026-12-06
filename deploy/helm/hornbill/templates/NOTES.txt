@@ -1,0 +1,23 @@
+Hornbill is deploying to namespace {{ .Release.Namespace }}.
+
+Open {{ include "hornbill.publicUrl" . }} once the pods are ready. The first
+visit creates the admin account; add everyone else under Settings.
+
+{{- if not .Values.ingress.enabled }}
+
+No Ingress was created. Point your Cloudflare Tunnel (or reverse proxy) at:
+  http://{{ include "hornbill.fullname" . }}-web.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.web.service.port }}
+
+Or try it locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "hornbill.fullname" . }}-web 3000:{{ .Values.web.service.port }}
+  (sign-in then needs publicUrl=http://localhost:3000)
+{{- end }}
+
+Check the pods:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+{{- if and .Values.postgres.enabled .Values.postgres.backup.enabled }}
+
+Database backups: nightly pg_dump into PVC {{ include "hornbill.fullname" . }}-backups
+(schedule "{{ .Values.postgres.backup.schedule }}", kept {{ .Values.postgres.backup.keepDays }} days).
+Back up the library volume ({{ include "hornbill.libraryClaim" . }}) separately.
+{{- end }}

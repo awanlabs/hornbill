@@ -149,6 +149,12 @@ function transformFreesoundResult(
 
 export async function GET(request: NextRequest) {
 	try {
+		if (!webEnv.FREESOUND_API_KEY) {
+			return NextResponse.json(
+				{ error: "Sound search is not configured on this server" },
+				{ status: 503 },
+			);
+		}
 		const { limited } = await checkRateLimit({ request });
 		if (limited) {
 			return NextResponse.json({ error: "Too many requests" }, { status: 429 });

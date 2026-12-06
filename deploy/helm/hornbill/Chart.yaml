@@ -1,0 +1,16 @@
+apiVersion: v2
+name: hornbill
+description: Hornbill, a self-hosted video editor (API server, media worker, web editor, Postgres)
+type: application
+# Chart version: bump on any change to the chart.
+version: 0.1.0
+# Default image tag when image.tag / webImage.tag are empty.
+appVersion: "0.1.0-alpha.1"
+license: Apache-2.0
+home: https://github.com/awanlabs/hornbill
+sources:
+  - https://github.com/awanlabs/hornbill
+keywords:
+  - video-editor
+  - self-hosted
+kubeVersion: ">=1.27.0-0"
