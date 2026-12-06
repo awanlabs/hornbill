@@ -1,0 +1,26 @@
+# Categories for GitHub's generated release notes (used by the Release
+# workflow). A PR lands in the first category whose label it carries.
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Breaking changes
+      labels:
+        - breaking-change
+    - title: Features
+      labels:
+        - core
+        - epic
+        - enhancement
+    - title: Fixes
+      labels:
+        - bug
+    - title: Maintenance
+      labels:
+        - tech-debt
+        - dependencies
+        - ci
+    - title: Other changes
+      labels:
+        - "*"

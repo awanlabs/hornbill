@@ -1,6 +1,6 @@
 [package]
 name = "hornbill-storage"
-version = "0.1.0"
+version.workspace = true
 description = "Storage root, relative content-addressed paths and the Storage trait."
 edition.workspace = true
 license.workspace = true

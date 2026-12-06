@@ -26,7 +26,7 @@ reintroduce OpenCut branding.
 | `rust/` | Rust | OpenCut compositor crates (`hornbill-*` packages, short dep keys) + `rust/wasm` |
 | `web/` | TS | Next.js editor; uses `hornbill-wasm` (local) and `@hornbill/sdk` |
 | `open-api/` | | generated spec + `typescript-sdk`; `bin/generate.sh` |
-| `deploy/` | | `Dockerfile` (all Rust bins), `entrypoint.sh`, `docker-compose.yml` |
+| `deploy/` | | `Dockerfile` (all Rust bins), `entrypoint.sh`, `docker-compose.yml`, `helm/hornbill` chart, `argocd/` example |
 | `docs/` | | architecture, ADRs, guardrails |
 
 ## Commands
@@ -58,6 +58,13 @@ Read `docs/guardrails/NEVER_DO.md` and `ALWAYS_DO.md`. The essentials:
 - Errors: 4xx for bad input, 5xx for server faults; problem+json via `ApiError`.
   The client fallback policy depends on this split.
 - Shared logic goes in `crates/`; workers never depend on `server`.
+- The web app reaches the API only through `/hornbill-api` (route handler in
+  `web/src/app/hornbill-api`, target `HORNBILL_API_URL` at runtime). Never bake
+  an API address into the web build.
+- Change `deploy/helm/hornbill` → bump `version` in its `Chart.yaml` and run
+  `tests/run.sh helm`.
+- The release version lives in `[workspace.package]` and changes only through
+  `script/bump-version.sh` (see `docs/releasing.md`).
 - The timeline document lives only in `hornbill-timeline`. Keep it lossless
   (`extra`), and keep `web/src/services/storage/server-document-contract.ts`
   compiling.

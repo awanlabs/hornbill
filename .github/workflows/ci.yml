@@ -97,11 +97,37 @@ jobs:
       - name: Build backend image and check the entrypoint
         run: tests/run.sh --strict docker-build
 
+  docker-web:
+    name: Web image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build web image, check it serves and proxies at runtime
+        run: tests/run.sh --strict docker-build-web
+
+  helm:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.4
+      - name: Install kubeconform and PyYAML (duplicate-key check)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-yaml
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+      - name: Lint, render and validate the chart
+        run: tests/run.sh --strict helm
+
   # Single required status for branch protection.
   ci-ok:
     name: CI passed
     if: always()
-    needs: [lint, build, test, licenses, docker]
+    needs: [lint, build, test, licenses, docker, docker-web, helm]
     runs-on: ubuntu-latest
     steps:
       - name: All jobs succeeded

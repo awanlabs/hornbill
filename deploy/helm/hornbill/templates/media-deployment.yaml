@@ -1,0 +1,85 @@
+{{- if .Values.media.enabled }}
+{{- $rwo := eq .Values.library.accessMode "ReadWriteOnce" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hornbill.fullname" . }}-media
+  labels:
+    {{- include "hornbill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "media") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hornbill.podLabels" (dict "ctx" . "component" "media") | nindent 8 }}
+      {{- with .Values.media.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "hornbill.rustPodSecurity" . | nindent 8 }}
+      # Jobs are leased: an interrupted job is picked up again after restart.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: media
+          image: {{ include "hornbill.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "hornbill.containerSecurity" . | nindent 12 }}
+          env:
+            - name: HORNBILL_ROLE
+              value: media
+            {{- include "hornbill.databaseEnv" . | trim | nindent 12 }}
+            - name: HORNBILL_STORAGE_ROOT
+              value: /data
+            - name: HORNBILL_LOG_FORMAT
+              value: json
+            - name: RUST_LOG
+              value: {{ .Values.media.logLevel | quote }}
+            {{- with .Values.media.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: library
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.media.resources | nindent 12 }}
+      volumes:
+        - name: library
+          persistentVolumeClaim:
+            claimName: {{ include "hornbill.libraryClaim" . }}
+      {{- with .Values.media.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.media.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or $rwo .Values.media.affinity }}
+      affinity:
+        {{- with .Values.media.affinity }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $rwo }}
+        # ReadWriteOnce library volume: run where the server runs.
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "server") | nindent 18 }}
+        {{- end }}
+      {{- end }}
+{{- end }}

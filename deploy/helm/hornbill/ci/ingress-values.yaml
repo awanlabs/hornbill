@@ -1,0 +1,10 @@
+# Plain-HTTP LAN install behind an Ingress, chart-managed password, no backups.
+publicUrl: http://hornbill.lan
+ingress:
+  enabled: true
+  className: traefik
+postgres:
+  auth:
+    password: not-a-real-password
+  backup:
+    enabled: false

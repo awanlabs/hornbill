@@ -1,0 +1,5 @@
+# Bundled Postgres, password from an existing Secret, Cloudflare Tunnel style (no Ingress).
+publicUrl: https://hornbill.example.com
+postgres:
+  auth:
+    existingSecret: hornbill-postgres

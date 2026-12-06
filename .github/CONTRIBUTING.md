@@ -98,3 +98,10 @@ CI runs the same checks via `tests/run.sh` (see `tests/README.md`); run `tests/r
 
 Use the issue templates. For security issues, see [SECURITY.md](SECURITY.md);
 please don't open public issues for those.
+
+## Releases
+
+Maintainers cut releases with `script/bump-version.sh` and a `v*` tag; see
+[docs/releasing.md](../docs/releasing.md). Label your PR (`bug`,
+`enhancement`, `breaking-change`, ...) so it lands in the right section of the
+generated release notes.

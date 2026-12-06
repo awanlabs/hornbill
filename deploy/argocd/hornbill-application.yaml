@@ -1,0 +1,45 @@
+# Example ArgoCD Application for Hornbill. Copy it into your GitOps repo (or
+# apply it once with `kubectl apply -n argocd -f`), adjust the values, then
+# sync from the ArgoCD UI. Sync is manual on purpose: a new image tag or chart
+# change only rolls out when you press Sync.
+#
+# Before the first sync, create the Postgres password Secret (URL-safe):
+#   kubectl create namespace hornbill
+#   kubectl -n hornbill create secret generic hornbill-postgres \
+#     --from-literal=password="$(openssl rand -hex 24)"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hornbill
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/awanlabs/hornbill.git
+    # A release tag pins the chart and, through its appVersion, the images.
+    targetRevision: v0.1.0-alpha.1
+    path: deploy/helm/hornbill
+    helm:
+      releaseName: hornbill
+      valuesObject:
+        publicUrl: https://hornbill.example.com
+        # Images default to the chart's appVersion. To follow a channel instead:
+        # image:    { tag: alpha, pullPolicy: Always }
+        # webImage: { tag: alpha, pullPolicy: Always }
+        postgres:
+          auth:
+            existingSecret: hornbill-postgres
+        library:
+          size: 500Gi
+        # GPU workers arrive in Phase 2/3; pin them with nodeSelector/tolerations, e.g.
+        # media:
+        #   nodeSelector:
+        #     kubernetes.io/hostname: gpu-node
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hornbill
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      # PVCs are kept when the app is deleted (helm.sh/resource-policy: keep).
+      - PruneLast=true

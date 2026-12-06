@@ -51,16 +51,13 @@ services:
     build:
       context: ..
       dockerfile: ./web/Dockerfile
-      args:
-        # Projects are saved on the Hornbill server (proxied at /hornbill-api).
-        - NEXT_PUBLIC_HORNBILL_API_URL=http://server:3283
-        - FREESOUND_CLIENT_ID=${FREESOUND_CLIENT_ID}
-        - FREESOUND_API_KEY=${FREESOUND_API_KEY}
     restart: unless-stopped
     ports:
       - "3100:3000"
     environment:
       - NODE_ENV=production
+      # /hornbill-api/* is proxied to the API server (read at runtime).
+      - HORNBILL_API_URL=http://server:3283
       - UPSTASH_REDIS_REST_URL=http://serverless-redis-http:80
       - UPSTASH_REDIS_REST_TOKEN=example_token
       - NEXT_PUBLIC_SITE_URL=http://localhost:3100
@@ -72,7 +69,7 @@ services:
       server:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health || exit 1"]
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -83,7 +80,7 @@ services:
     build:
       context: ..
       dockerfile: ./deploy/Dockerfile
-    image: hornbill:dev
+    image: hornbill-server:dev
     restart: unless-stopped
     environment:
       HORNBILL_ROLE: server
@@ -106,7 +103,7 @@ services:
         condition: service_healthy
 
   media:
-    image: hornbill:dev
+    image: hornbill-server:dev
     restart: unless-stopped
     environment:
       HORNBILL_ROLE: media

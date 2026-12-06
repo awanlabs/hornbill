@@ -1,0 +1,14 @@
+# Own Postgres, RWX library volume (no co-scheduling), media pinned to a node.
+publicUrl: https://hornbill.example.com
+postgres:
+  enabled: false
+externalDatabase:
+  existingSecret: hornbill-database
+library:
+  accessMode: ReadWriteMany
+  storageClass: nfs
+media:
+  nodeSelector:
+    kubernetes.io/hostname: gpu-node
+web:
+  soundSearchSecret: hornbill-sounds
