@@ -107,12 +107,21 @@ UUIDs it already uses locally.
 ## Web client
 
 The editor persists projects through a `ProjectStore`
-(`web/src/services/projects/`), chosen once from configuration:
+(`web/src/services/projects/`), chosen once at build time:
 
-| `NEXT_PUBLIC_HORNBILL_API_URL` | Store | Projects live in |
+| `NEXT_PUBLIC_HORNBILL_BROWSER_ONLY` | Store | Projects live in |
 |---|---|---|
-| unset | `LocalProjectStore` | the browser (IndexedDB), as before |
-| set | `ServerProjectStore` | the server; the browser calls `/hornbill-api/*`, which Next.js rewrites to the API (same origin, no CORS) |
+| unset (default) | `ServerProjectStore` | the server; the browser calls `/hornbill-api/*`, which a Next.js route handler proxies to `HORNBILL_API_URL` (runtime, default `http://localhost:3283`; same origin, no CORS) |
+| `true` | `LocalProjectStore` | the browser (IndexedDB), no accounts |
+
+**Importing browser projects.** In server mode the editor never touches the
+browser's project list, so anything left in it was made in browser-only mode.
+The projects page offers to import those (`services/projects/import.ts`):
+each is created on the server with its own id and document, its media is
+queued for upload (and resumes when the project is next opened), and the
+browser entry is removed only after the server accepted it. A 409 means it's
+already there, so it's skipped. Browser storage is per origin, so only
+projects made on the same address can be imported.
 
 The server store remembers the version it last loaded or saved per project and
 sends it as `baseVersion`. On save errors, `ProjectManager` does one of three

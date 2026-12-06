@@ -58,6 +58,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
 			<main className="flex min-h-svh flex-col items-center justify-center gap-4 px-4 text-center">
 				<h1 className="text-lg font-semibold">Can’t reach the Hornbill server</h1>
 				<p className="text-muted-foreground max-w-md text-sm">{state.message}</p>
+				{process.env.NODE_ENV === "development" ? (
+					<p className="text-muted-foreground max-w-md text-sm">
+						Start it with <code>cargo run -p hornbill-server</code> (the web app looks
+						for it at <code>HORNBILL_API_URL</code>, default http://localhost:3283), or
+						set <code>NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true</code> to keep projects in
+						this browser only.
+					</p>
+				) : (
+					<p className="text-muted-foreground max-w-md text-sm">
+						If you run this server, check that the Hornbill API is up.
+					</p>
+				)}
 				<Button variant="outline" onClick={() => void refresh()}>
 					Try again
 				</Button>

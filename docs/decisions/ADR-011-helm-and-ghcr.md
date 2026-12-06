@@ -24,8 +24,9 @@ only ever built locally.
   and both images (see docs/releasing.md).
 - **The web image is configured at runtime.** The `/hornbill-api` proxy moved
   from a `next.config` rewrite (frozen at build time) to a route handler
-  that reads `HORNBILL_API_URL` per request. The image is built with
-  `NEXT_PUBLIC_HORNBILL_SERVER_MODE=true`.
+  that reads `HORNBILL_API_URL` per request. Server mode is the web app's
+  default (browser-only is an explicit build flag), so the image needs no
+  build-time configuration.
 - **No generated secrets.** ArgoCD renders with `helm template`, where `lookup`
   and `randAlphaNum` would rotate the Postgres password on every sync. The chart
   takes an existing Secret (or an explicit value) and fails otherwise.

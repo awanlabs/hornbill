@@ -19,7 +19,7 @@ describe("apiBaseUrl", () => {
 		expect(apiBaseUrl({ env: { NEXT_PUBLIC_HORNBILL_API_URL: "http://localhost:3283" } })).toBe(
 			"http://localhost:3283",
 		);
-		expect(apiBaseUrl({ env: {} })).toBeNull();
+		expect(apiBaseUrl({ env: {} })).toBe("http://localhost:3283");
 	});
 });
 
