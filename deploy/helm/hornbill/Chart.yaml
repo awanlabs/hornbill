@@ -5,7 +5,7 @@ type: application
 # Chart version: bump on any change to the chart.
 version: 0.3.0
 # Default image tag when image.tag / webImage.tag are empty.
-appVersion: "0.1.0-alpha.1"
+appVersion: "0.1.0-alpha.2"
 license: Apache-2.0
 home: https://github.com/awanlabs/hornbill
 sources:
