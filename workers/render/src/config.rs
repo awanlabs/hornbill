@@ -7,8 +7,14 @@
 //! | `HORNBILL_GPU_SLOT` | `gpu:<node>` (or `cpu:<node>` without NVENC) | Concurrency slot shared with other GPU workers on this machine |
 //! | `HORNBILL_NODE_NAME` | hostname | Machine name used in the default slot (set from the Kubernetes node name) |
 //! | `HORNBILL_FFMPEG` | `ffmpeg` | ffmpeg binary |
+//! | `HORNBILL_WEB_URL` | unset | Where this worker reaches the web app; the chrome engine needs it |
+//! | `HORNBILL_CHROME` | `chromium` | Chromium binary for the chrome engine |
+//! | `HORNBILL_CHROME_GL` | `swiftshader` | WebGL in Chromium: `swiftshader` (CPU) or `gpu` (Vulkan) |
+//! | `HORNBILL_CHROME_FLAGS` | empty | Extra Chromium flags, space separated |
 
 use hornbill_core::{RenderEngine, VideoEncoder};
+
+use crate::chrome::browser::ChromeGl;
 use thiserror::Error;
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -26,6 +32,10 @@ pub struct RenderConfig {
     pub slot_override: Option<String>,
     pub node_name: String,
     pub ffmpeg: String,
+    pub web_url: Option<String>,
+    pub chrome: String,
+    pub chrome_gl: ChromeGl,
+    pub chrome_flags: Vec<String>,
 }
 
 impl RenderConfig {
@@ -53,12 +63,25 @@ impl RenderConfig {
         let node_name = non_empty("HORNBILL_NODE_NAME")
             .or_else(|| non_empty("HOSTNAME"))
             .unwrap_or_else(|| "local".to_owned());
+        let chrome_gl = match non_empty("HORNBILL_CHROME_GL") {
+            Some(value) => value.parse().map_err(|reason| RenderConfigError {
+                name: "HORNBILL_CHROME_GL",
+                reason,
+            })?,
+            None => ChromeGl::Swiftshader,
+        };
         Ok(Self {
             default_engine,
             default_encoder,
             slot_override: non_empty("HORNBILL_GPU_SLOT"),
             node_name,
             ffmpeg: non_empty("HORNBILL_FFMPEG").unwrap_or_else(|| "ffmpeg".to_owned()),
+            web_url: non_empty("HORNBILL_WEB_URL").map(|url| url.trim_end_matches('/').to_owned()),
+            chrome: non_empty("HORNBILL_CHROME").unwrap_or_else(|| "chromium".to_owned()),
+            chrome_gl,
+            chrome_flags: non_empty("HORNBILL_CHROME_FLAGS")
+                .map(|flags| flags.split_whitespace().map(str::to_owned).collect())
+                .unwrap_or_default(),
         })
     }
 
@@ -115,6 +138,34 @@ mod tests {
             ..config
         };
         assert_eq!(pinned.slot(false), "gpu:shared");
+    }
+
+    #[test]
+    fn chrome_settings() {
+        let config = config(&[
+            ("HORNBILL_WEB_URL", "http://hornbill-web:3000/"),
+            ("HORNBILL_CHROME_GL", "gpu"),
+            ("HORNBILL_CHROME_FLAGS", "--foo  --bar=1"),
+        ])
+        .unwrap();
+        assert_eq!(config.web_url.as_deref(), Some("http://hornbill-web:3000"));
+        assert_eq!(config.chrome, "chromium");
+        assert_eq!(config.chrome_gl, ChromeGl::Gpu);
+        assert_eq!(config.chrome_flags, vec!["--foo", "--bar=1"]);
+        assert_eq!(
+            super::RenderConfig::from_lookup(|_| None)
+                .unwrap()
+                .chrome_gl,
+            ChromeGl::Swiftshader
+        );
+        assert_eq!(
+            config_err("HORNBILL_CHROME_GL", "opengl"),
+            "HORNBILL_CHROME_GL"
+        );
+    }
+
+    fn config_err(name: &str, value: &str) -> &'static str {
+        config(&[(name, value)]).unwrap_err().name
     }
 
     #[test]

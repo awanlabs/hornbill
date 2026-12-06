@@ -57,6 +57,10 @@ app.kubernetes.io/part-of: hornbill
 {{- printf "%s/%s:%s" .Values.webImage.registry .Values.webImage.repository (default .Chart.AppVersion .Values.webImage.tag) }}
 {{- end }}
 
+{{- define "hornbill.renderImage" -}}
+{{- printf "%s/%s:%s" .Values.render.image.registry .Values.render.image.repository (default .Chart.AppVersion .Values.render.image.tag) }}
+{{- end }}
+
 {{- define "hornbill.publicUrl" -}}
 {{- required "publicUrl is required (e.g. https://hornbill.example.com)" .Values.publicUrl | trimSuffix "/" }}
 {{- end }}

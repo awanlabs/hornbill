@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use hornbill_core::{ExportId, ExportPreset, RenderEngine, VideoEncoder};
+use hornbill_core::{ExportId, ExportPreset, ProjectId, RenderEngine, UserId, VideoEncoder};
 use serde_json::Value;
 use thiserror::Error;
 use tokio_util::sync::CancellationToken;
@@ -21,6 +21,9 @@ use crate::encoder::{BoxFuture, Codec, EncodeError, FrameSink};
 /// What an engine renders.
 pub struct RenderInput<'a> {
     pub export_id: ExportId,
+    pub project_id: ProjectId,
+    /// Who the export belongs to (engines that read media act as them).
+    pub owner_id: UserId,
     pub document: &'a Value,
     pub preset: &'a ExportPreset,
     pub cancel: &'a CancellationToken,
@@ -63,6 +66,9 @@ pub enum EngineError {
     /// Anything else, possibly transient (retried).
     #[error("{0}")]
     Failed(String),
+    /// The project can't be rendered as it is (fails the same way every time).
+    #[error("{0}")]
+    Rejected(String),
 }
 
 impl EngineError {
@@ -208,6 +214,51 @@ impl Engines {
                 kind: RenderEngine::Native,
                 reason: "the native render engine isn't available on this worker yet".into(),
             }),
+        }
+    }
+
+    /// The engines for this worker: chrome when the web app URL is set and
+    /// Chromium runs here; native isn't available yet (PR 4).
+    pub async fn build(config: &crate::config::RenderConfig, pool: &sqlx::PgPool) -> Self {
+        let native = Self::current().native;
+        let unavailable = |reason: String| -> Arc<dyn Engine> {
+            Arc::new(Unavailable {
+                kind: RenderEngine::Chrome,
+                reason,
+            })
+        };
+        let Some(web_url) = config.web_url.clone() else {
+            return Self {
+                chrome: unavailable(
+                    "the chrome render engine needs HORNBILL_WEB_URL (the web app's address)"
+                        .into(),
+                ),
+                native,
+            };
+        };
+        let Some(version) = crate::chrome::browser::version(&config.chrome).await else {
+            return Self {
+                chrome: unavailable(format!(
+                    "the chrome render engine needs Chromium ({} wasn't found)",
+                    config.chrome
+                )),
+                native,
+            };
+        };
+        tracing::info!(%version, gl = ?config.chrome_gl, "chrome render engine ready");
+        Self {
+            chrome: Arc::new(crate::chrome::ChromeEngine {
+                pool: pool.clone(),
+                browser: Arc::new(crate::chrome::browser::Chromium {
+                    program: config.chrome.clone(),
+                    gl: config.chrome_gl,
+                    extra_flags: config.chrome_flags.clone(),
+                }),
+                web_url,
+                stall_timeout: std::time::Duration::from_secs(120),
+                token_ttl: std::time::Duration::from_secs(6 * 60 * 60),
+            }),
+            native,
         }
     }
 

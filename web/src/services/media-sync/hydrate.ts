@@ -80,7 +80,7 @@ export async function hydrateProjectMedia({
 	};
 }
 
-function toMediaAsset({
+export function toMediaAsset({
 	entry,
 	file,
 	useProxy,

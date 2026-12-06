@@ -65,6 +65,9 @@ async fn main() -> anyhow::Result<()> {
             if let Err(err) = hornbill_db::sessions::delete_expired(&sweeper_state.db).await {
                 warn!(error = %err, "sweeping expired sessions failed");
             }
+            if let Err(err) = hornbill_db::render_tokens::delete_expired(&sweeper_state.db).await {
+                warn!(error = %err, "sweeping expired render tokens failed");
+            }
         }
     });
 

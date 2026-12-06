@@ -65,6 +65,9 @@ Read `docs/guardrails/NEVER_DO.md` and `ALWAYS_DO.md`. The essentials:
   the browser-only editor.
 - Change `deploy/helm/hornbill` → bump `version` in its `Chart.yaml` and run
   `tests/run.sh helm`.
+- Server export's chrome engine runs `web/src/services/server-render/run.ts`
+  in headless Chromium. If you add an editor boot step (a registry, the GPU
+  renderer, fonts), mirror it in `prepareRenderer` there (ADR-013).
 - The release version lives in `[workspace.package]` and changes only through
   `script/bump-version.sh` (see `docs/releasing.md`).
 - The timeline document lives only in `hornbill-timeline`. Keep it lossless

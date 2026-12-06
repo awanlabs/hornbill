@@ -3,7 +3,8 @@
 # One image for every Rust role. HORNBILL_ROLE=server|media|render picks the
 # binary (see entrypoint.sh). The ml worker (Python) has its own image.
 #
-#   docker build -f deploy/Dockerfile -t hornbill .
+#   docker build -f deploy/Dockerfile -t hornbill .                       # server, media
+#   docker build -f deploy/Dockerfile --target render -t hornbill-render .  # + Chromium
 
 FROM rust:1.100-bookworm AS chef
 # Builds use the toolchain that ships in this image
@@ -25,10 +26,10 @@ ENV SQLX_OFFLINE=true
 RUN cargo build --release --locked \
     --package hornbill-server --package hornbill-media --package hornbill-render
 
-FROM debian:bookworm-slim AS runtime
-# ffmpeg/ffprobe: run by the media worker as child processes (ADR-009).
-# Debian's build is GPL; it is invoked, never linked, so Hornbill's own code
-# stays Apache-2.0. The server role carries it unused (one image, ADR-004).
+FROM debian:bookworm-slim AS runtime-base
+# ffmpeg/ffprobe: run by the media and render workers as child processes
+# (ADR-009). Debian's build is GPL; it is invoked, never linked, so Hornbill's
+# own code stays Apache-2.0. The server role carries it unused (ADR-004).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates tini ffmpeg \
     && rm -rf /var/lib/apt/lists/*
@@ -44,3 +45,19 @@ ENV HORNBILL_STORAGE_ROOT=/data \
 VOLUME ["/data"]
 EXPOSE 3283
 ENTRYPOINT ["tini", "--", "hornbill-entrypoint"]
+
+# hornbill-render: the Rust image plus Chromium for the chrome render engine
+# (headless Chromium runs the editor's renderer). Build with --target render.
+FROM runtime-base AS render
+USER root
+# Fonts so text renders the same as in a desktop browser (web fonts still
+# load from the network as in the editor).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji \
+    && rm -rf /var/lib/apt/lists/*
+USER hornbill
+ENV HORNBILL_ROLE=render \
+    HORNBILL_CHROME=chromium
+
+# Default target (last stage): server, media worker, and render without Chromium.
+FROM runtime-base AS runtime

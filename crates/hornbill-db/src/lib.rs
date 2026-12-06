@@ -15,6 +15,7 @@ pub mod assets;
 pub mod exports;
 pub mod project_media;
 pub mod projects;
+pub mod render_tokens;
 pub mod sessions;
 pub mod uploads;
 pub mod users;

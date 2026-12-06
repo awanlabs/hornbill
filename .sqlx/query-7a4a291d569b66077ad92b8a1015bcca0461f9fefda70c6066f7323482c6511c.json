@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.owner_id AS \"owner_id: UserId\"\n        FROM render_tokens t JOIN exports e ON e.id = t.export_id\n        WHERE t.token_hash = $1 AND t.expires_at > now()\n          AND e.status IN ('queued', 'rendering')\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "render_tokens",
+            "name": "owner_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7a4a291d569b66077ad92b8a1015bcca0461f9fefda70c6066f7323482c6511c"
+}

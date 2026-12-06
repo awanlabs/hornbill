@@ -429,3 +429,109 @@ async fn health_reports_gpu_from_render_workers(pool: PgPool) {
     let health = send(&h.app, "GET", "/api/health", None, None).await;
     assert_eq!(health.body["gpu"], "available");
 }
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn render_tokens_read_as_the_owner_but_cannot_write(pool: PgPool) {
+    // Local accounts, so the token is the only credential in play.
+    let root = tempfile::tempdir().unwrap();
+    let owner = hornbill_db::users::create(
+        &pool,
+        &hornbill_db::users::NewUser {
+            email: "owner@home.lan",
+            display_name: "Owner",
+            password_hash: "$argon2id$fake",
+            is_admin: false,
+        },
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .id;
+    let project =
+        hornbill_db::projects::insert(&pool, hornbill_core::ProjectId::generate(), owner, "P")
+            .await
+            .unwrap()
+            .unwrap()
+            .id;
+    let export_id = ExportId::generate();
+    hornbill_db::exports::insert(
+        &pool,
+        &hornbill_db::exports::NewExport {
+            id: export_id,
+            owner_id: owner,
+            project_id: project,
+            project_version: 1,
+            document: &json!({}),
+            preset: hornbill_core::ExportPreset::default(),
+            engine: None,
+            encoder: None,
+        },
+    )
+    .await
+    .unwrap();
+    let token = hornbill_db::render_tokens::issue(
+        &pool,
+        export_id,
+        owner,
+        chrono::Utc::now() + chrono::Duration::hours(1),
+    )
+    .await
+    .unwrap();
+    let app = app(AppState::new(
+        pool.clone(),
+        LocalFs::new(root.path()),
+        Auth::Local,
+    ));
+
+    let request = |method: &str, uri: &str, token: &str| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("x-render-token", token)
+            .body(Body::empty())
+            .unwrap()
+    };
+    let read = app
+        .clone()
+        .oneshot(request(
+            "GET",
+            &format!("/api/projects/{project}/media"),
+            &token,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        read.status(),
+        StatusCode::OK,
+        "reads the owner's project media"
+    );
+    let write = app
+        .clone()
+        .oneshot(request(
+            "DELETE",
+            &format!("/api/projects/{project}"),
+            &token,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(write.status(), StatusCode::FORBIDDEN, "read-only");
+    let forged = app
+        .clone()
+        .oneshot(request("GET", "/api/projects", "hbr_forged"))
+        .await
+        .unwrap();
+    assert_eq!(forged.status(), StatusCode::UNAUTHORIZED);
+
+    hornbill_db::exports::cancel(&pool, owner, export_id)
+        .await
+        .unwrap();
+    let after = app
+        .oneshot(request("GET", "/api/projects", &token))
+        .await
+        .unwrap();
+    assert_eq!(
+        after.status(),
+        StatusCode::UNAUTHORIZED,
+        "dies with the export"
+    );
+}

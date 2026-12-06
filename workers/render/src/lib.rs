@@ -7,6 +7,7 @@
 //! queue's concurrency slots, shared with the ML worker.
 
 pub mod capabilities;
+pub mod chrome;
 pub mod config;
 pub mod encoder;
 pub mod engine;

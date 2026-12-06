@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM render_tokens WHERE export_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "599619a2da5de7a8d3f2625dc104bbc8f7501cd6408f60db83c5600cdedc3354"
+}

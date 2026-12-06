@@ -17,5 +17,6 @@ editing an accepted one; mark the old one *Superseded by ADR-NNN*.
 | [010](ADR-010-local-accounts.md) | Local accounts with server-side sessions and API keys | Accepted |
 | [011](ADR-011-helm-and-ghcr.md) | Helm chart in the repo, images on GHCR, runtime-configured web image | Accepted |
 | [012](ADR-012-queue-concurrency-slots.md) | Queue concurrency slots so GPU jobs run one at a time per machine | Accepted |
+| [013](ADR-013-render-engines.md) | Selectable render engines; the chrome engine runs the editor in headless Chromium | Accepted |
 
 Template: Context → Decision → Consequences (+ Alternatives considered).

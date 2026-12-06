@@ -70,6 +70,8 @@ async fn encode(
         .render(
             RenderInput {
                 export_id: hornbill_core::ExportId::generate(),
+                project_id: hornbill_core::ProjectId::generate(),
+                owner_id: hornbill_core::UserId::generate(),
                 document: &serde_json::Value::Null,
                 preset,
                 cancel: &cancel,

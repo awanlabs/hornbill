@@ -107,9 +107,14 @@ curl -s https://<host>/hornbill-api/api/health   # "gpu": "available", render.gp
 ```
 
 GPU jobs run one at a time per node (queue concurrency slot `gpu:<node>`,
-shared with the future ML worker). In this release no render engine ships
-yet, so exports fail with "engine isn't available" until the chrome engine
-lands.
+shared with the future ML worker).
+
+The render worker uses the `hornbill-render` image (Rust + ffmpeg +
+Chromium). The chrome engine opens the web app at
+`http://hornbill-web:3000/render/…` inside the cluster. WebGL runs on the CPU
+by default; try `render.chrome.gl: gpu` on the NVIDIA node for speed. To see
+the render page's console, set `render.chrome.extraFlags: --log-level=0` and
+`render.logLevel: info,hornbill_render::chromium=debug`.
 
 ## Values you'll likely touch
 

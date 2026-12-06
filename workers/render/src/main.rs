@@ -37,7 +37,10 @@ async fn main() -> anyhow::Result<()> {
     let gpu = capabilities::detect(&render.ffmpeg).await;
     let nvenc = gpu.as_ref().is_some_and(|gpu| gpu.nvenc);
     let slot = render.slot(nvenc);
-    let engines = Engines::current();
+    let pool = hornbill_db::connect(&config.database_url, 4)
+        .await
+        .context("connecting to Postgres")?;
+    let engines = Engines::build(&render, &pool).await;
     let report = RenderCapabilities {
         engines: engines.runnable(),
         encoders: if nvenc {
@@ -50,7 +53,7 @@ async fn main() -> anyhow::Result<()> {
     };
     if report.engines.is_empty() {
         warn!(
-            "no render engine is available in this release yet; exports fail with a clear message"
+            "no render engine can run here (chrome needs HORNBILL_WEB_URL and Chromium); exports fail with a clear message"
         );
     }
     info!(
@@ -61,9 +64,6 @@ async fn main() -> anyhow::Result<()> {
         "render worker configured"
     );
 
-    let pool = hornbill_db::connect(&config.database_url, 4)
-        .await
-        .context("connecting to Postgres")?;
     let handler = RenderExportHandler {
         engines,
         encoder: Arc::new(FfmpegEncoder::new(render.ffmpeg.clone())),

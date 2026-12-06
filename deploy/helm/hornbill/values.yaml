@@ -75,15 +75,28 @@ media:
   affinity: {}
 
 # -- Render worker: server-side export. Off by default. Needs a GPU node for
-# NVENC (falls back to CPU encoding without one). Uses the Rust image.
+# NVENC (falls back to CPU encoding without one).
 render:
   enabled: false
+  # -- The Rust image plus Chromium (chrome engine).
+  image:
+    registry: ghcr.io
+    repository: awanlabs/hornbill-render
+    # -- Defaults to the chart's appVersion.
+    tag: ""
+    pullPolicy: IfNotPresent
   # -- Engine for exports that don't choose one: chrome (default), native
   # (experimental), auto (native when it supports the project, else chrome).
   engine: chrome
   # -- Encoder for exports that don't choose one: auto (NVENC if it works,
   # else CPU), nvenc, cpu.
   encoder: auto
+  chrome:
+    # -- WebGL in headless Chromium: swiftshader (CPU, works anywhere) or gpu
+    # (Vulkan on the NVIDIA GPU; faster, needs a working Vulkan driver).
+    gl: swiftshader
+    # -- Extra Chromium flags, space separated.
+    extraFlags: ""
   logLevel: info
   gpu:
     # -- Request one GPU (shared GPUs: one time-slicing replica).
@@ -91,12 +104,13 @@ render:
     resourceName: nvidia.com/gpu
     # -- RuntimeClass of the NVIDIA container runtime (GPU Operator: nvidia).
     runtimeClassName: nvidia
+  # Chromium renders frames (CPU with swiftshader) while ffmpeg encodes.
   resources:
     requests:
-      cpu: 500m
+      cpu: "1"
       memory: 1Gi
     limits:
-      memory: 4Gi
+      memory: 6Gi
   extraEnv: []
   podAnnotations: {}
   # -- e.g. { kubernetes.io/hostname: gpu-node } to pin it to the GPU machine.
