@@ -540,6 +540,171 @@
         }
       }
     },
+    "/api/projects/{id}/media": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List the media a project uses, with their assets.",
+        "operationId": "listProjectMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectMedia"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/media/{media_id}": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Link a media id in the project to one of your assets (idempotent;\nre-linking replaces the asset).",
+        "operationId": "linkProjectMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "media_id",
+            "in": "path",
+            "description": "The editor's media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Linked"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project or asset not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Remove a media entry from the project. The asset stays in your library.",
+        "operationId": "unlinkProjectMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "media_id",
+            "in": "path",
+            "description": "The editor's media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unlinked"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/uploads": {
       "post": {
         "tags": [
@@ -1506,6 +1671,17 @@
           }
         ]
       },
+      "LinkMediaRequest": {
+        "type": "object",
+        "required": [
+          "assetId"
+        ],
+        "properties": {
+          "assetId": {
+            "$ref": "#/components/schemas/AssetId"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "Error body returned by every endpoint.",
@@ -1623,6 +1799,31 @@
         "type": "string",
         "format": "uuid",
         "description": "A project (one timeline document plus its revisions)."
+      },
+      "ProjectMedia": {
+        "type": "object",
+        "description": "One media entry of a project.",
+        "required": [
+          "mediaId",
+          "asset",
+          "files"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetSummary"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Derived files available so far (`proxy`, `thumbnail`, `waveform`)."
+          },
+          "mediaId": {
+            "type": "string",
+            "description": "The editor's id for this media (referenced from the timeline)."
+          }
+        }
       },
       "ProjectMetadata": {
         "type": "object",

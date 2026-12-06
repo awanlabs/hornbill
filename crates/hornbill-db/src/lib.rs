@@ -11,6 +11,7 @@ use std::time::Duration;
 use sqlx::postgres::{PgPool, PgPoolOptions};
 
 pub mod assets;
+pub mod project_media;
 pub mod projects;
 pub mod uploads;
 pub mod users;

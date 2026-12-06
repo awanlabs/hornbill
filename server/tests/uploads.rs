@@ -548,3 +548,67 @@ async fn derived_files_are_served_once_produced(pool: PgPool) {
     .await;
     assert!(!h.root.path().join(&rel).exists());
 }
+
+#[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+async fn projects_link_their_media_to_assets(pool: PgPool) {
+    let h = harness(pool.clone()).await;
+    let asset_id = upload(&h.app, &video_bytes(500), "clip.mp4", "video/mp4", 500).await;
+    let created = send(
+        &h.app,
+        Request::post("/api/projects")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(r#"{"name":"Trip"}"#))
+            .unwrap(),
+    )
+    .await;
+    let project = created.json()["id"].as_str().unwrap().to_owned();
+    let media_url = |media: &str| format!("/api/projects/{project}/media/{media}");
+    let link = |media: &str, asset: &str| {
+        Request::put(media_url(media))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(format!(r#"{{"assetId":"{asset}"}}"#)))
+            .unwrap()
+    };
+
+    assert_eq!(
+        send(&h.app, link("editor-media-1", &asset_id)).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&h.app, link("editor-media-1", &asset_id)).await.status,
+        StatusCode::NO_CONTENT,
+        "idempotent"
+    );
+
+    let list = send(
+        &h.app,
+        Request::get(format!("/api/projects/{project}/media"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(list.status, StatusCode::OK);
+    let entries = list.json();
+    assert_eq!(entries.as_array().unwrap().len(), 1);
+    assert_eq!(entries[0]["mediaId"], "editor-media-1");
+    assert_eq!(entries[0]["asset"]["id"], asset_id.as_str());
+    assert_eq!(entries[0]["files"], serde_json::json!([]));
+
+    // Unknown asset → 404; bad media id → 422; unlink → 204, again → 404.
+    let unknown = hornbill_core::AssetId::generate().to_string();
+    assert_eq!(
+        send(&h.app, link("x", &unknown)).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send(&h.app, link(&"m".repeat(201), &asset_id)).await.status,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let unlink = || {
+        Request::delete(media_url("editor-media-1"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    assert_eq!(send(&h.app, unlink()).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(send(&h.app, unlink()).await.status, StatusCode::NOT_FOUND);
+}

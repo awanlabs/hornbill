@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM project_media m\n        USING projects p\n        WHERE m.project_id = p.id AND p.id = $1 AND p.owner_id = $2 AND m.media_id = $3\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3bc31f83ee905b10b66186dcbcb9813654ec5985f341e285d82712e85660378b"
+}

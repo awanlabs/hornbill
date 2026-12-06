@@ -13,13 +13,7 @@ export class RemoveMediaAssetCommand extends Command {
 	private savedTracks: SceneTracks | null = null;
 	private removedAsset: MediaAsset | null = null;
 
-	constructor({
-		projectId,
-		assetId,
-	}: {
-		projectId: string;
-		assetId: string;
-	}) {
+	constructor({ projectId, assetId }: { projectId: string; assetId: string }) {
 		super();
 		this.projectId = projectId;
 		this.assetId = assetId;
@@ -85,6 +79,10 @@ export class RemoveMediaAssetCommand extends Command {
 			.catch((error) => {
 				console.error("Failed to delete media item:", error);
 			});
+		editor.media.mediaRemoved({
+			projectId: this.projectId,
+			mediaId: this.assetId,
+		});
 	}
 
 	undo(): void {
@@ -110,6 +108,10 @@ export class RemoveMediaAssetCommand extends Command {
 				.catch((error) => {
 					console.error("Failed to restore media item on undo:", error);
 				});
+			editor.media.mediaRestored({
+				projectId: this.projectId,
+				asset: restoredAsset,
+			});
 		}
 
 		if (this.savedTracks) {

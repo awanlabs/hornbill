@@ -178,6 +178,8 @@ class StorageService {
 			duration: mediaAsset.duration,
 			thumbnailUrl: mediaAsset.thumbnailUrl,
 			ephemeral: mediaAsset.ephemeral,
+			quality: mediaAsset.quality,
+			serverAssetId: mediaAsset.serverAssetId,
 		};
 
 		try {
@@ -251,6 +253,8 @@ class StorageService {
 			duration: metadata.duration,
 			thumbnailUrl: metadata.thumbnailUrl,
 			ephemeral: metadata.ephemeral,
+			quality: metadata.quality,
+			serverAssetId: metadata.serverAssetId,
 		};
 	}
 

@@ -50,6 +50,7 @@ fn api_router() -> OpenApiRouter<AppState> {
         OpenApiRouter::new()
             .merge(routes::health::router())
             .merge(routes::projects::router())
+            .merge(routes::project_media::router())
             .merge(routes::uploads::router())
             .merge(routes::assets::router()),
     )
