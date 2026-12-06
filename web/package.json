@@ -1,6 +1,6 @@
 {
   "name": "@hornbill/web",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "bun@1.4.5",

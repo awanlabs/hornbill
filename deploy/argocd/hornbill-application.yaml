@@ -17,7 +17,7 @@ spec:
   source:
     repoURL: https://github.com/awanlabs/hornbill.git
     # A release tag pins the chart and, through its appVersion, the images.
-    targetRevision: v0.1.0-alpha.1
+    targetRevision: v0.1.0-alpha.3
     path: deploy/helm/hornbill
     helm:
       releaseName: hornbill
@@ -31,8 +31,17 @@ spec:
             existingSecret: hornbill-postgres
         library:
           size: 500Gi
-        # GPU workers arrive in Phase 2/3; pin them with nodeSelector/tolerations, e.g.
-        # media:
+        # GPU components (optional). Both share one GPU slot per node, so an
+        # export and a transcription never run on the GPU at the same time.
+        # Pin them to the GPU node (with ReadWriteOnce library storage they
+        # must also be on the server's node).
+        # render:                 # server-side export (chrome engine + NVENC)
+        #   enabled: true
+        #   nodeSelector:
+        #     kubernetes.io/hostname: gpu-node
+        # machineLearning:        # server-side captions (Whisper)
+        #   enabled: true
+        #   # gpu: { enabled: false }   # CPU only: uses the non-cuda image
         #   nodeSelector:
         #     kubernetes.io/hostname: gpu-node
   destination:

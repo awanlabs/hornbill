@@ -5,4 +5,4 @@ Rust `hornbill-ml` worker owns the job queue, the GPU slot and storage, and
 calls this service; nothing here touches the database.
 """
 
-__version__ = "0.1.0-alpha.2"
+__version__ = "0.1.0-alpha.3"

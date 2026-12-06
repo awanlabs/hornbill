@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-config"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "hornbill-core",
  "thiserror",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-core"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-db"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -907,7 +907,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-media"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "anyhow",
  "hornbill-config",
@@ -927,7 +927,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-ml"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "anyhow",
  "axum",
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-queue"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "chrono",
  "hornbill-core",
@@ -965,7 +965,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-render"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "anyhow",
  "axum",
@@ -991,7 +991,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-server"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1023,7 +1023,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-storage"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "hornbill-core",
  "tempfile",
@@ -1044,7 +1044,7 @@ dependencies = [
 
 [[package]]
 name = "hornbill-timeline"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 dependencies = [
  "hornbill-time",
  "serde",

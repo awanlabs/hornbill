@@ -16,7 +16,7 @@ members = [
 # The Hornbill release version (server, workers, API spec, images). Change it
 # with script/bump-version.sh, never by hand. The OpenCut compositor crates in
 # rust/ keep their own versions.
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/awanlabs/hornbill"
