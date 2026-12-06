@@ -131,6 +131,13 @@ async function render({
 	if (!project) throw new Error("the project document couldn't be read");
 	const scene = activeScene({ project });
 	if (!scene) throw new Error("the project has no scenes");
+	// Video decoding needs WebCodecs, which only exists in secure contexts.
+	// Without it every video would silently render black.
+	if (typeof VideoDecoder === "undefined") {
+		throw new Error(
+			`WebCodecs isn't available in the render page (secure context: ${String(globalThis.isSecureContext)})`,
+		);
+	}
 	await prepareRenderer({ project });
 
 	const api = mediaApi({ token });

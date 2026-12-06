@@ -34,9 +34,22 @@ docker build -f deploy/Dockerfile --target render -t hornbill-render:test .
 
 step "Chromium runs and decodes H.264 through WebCodecs (or exported video would be black)"
 docker run --rm --entrypoint chromium hornbill-render:test --version
-html='<script>VideoDecoder.isConfigSupported({codec:"avc1.42E01E",codedWidth:640,codedHeight:360}).then(r=>{document.title="h264:"+r.supported}).catch(e=>{document.title="h264:error"})</script>'
-out="$(docker run --rm --entrypoint chromium hornbill-render:test \
-  --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
-  --virtual-time-budget=5000 --dump-dom "data:text/html,$html" 2>/dev/null || true)"
-echo "$out" | grep -o "h264:[a-z]*" || true
-echo "$out" | grep -q "h264:true" || fail "Chromium in the render image can't decode H.264 with WebCodecs"
+# WebCodecs only exists in secure contexts: a file:// page is one (data: isn't).
+check_dir="$(mktemp -d)"
+trap 'rm -rf "$check_dir"' EXIT
+cat > "$check_dir/check.html" <<'HTML'
+<script>
+document.title = "secure:" + isSecureContext + " decoder:" + typeof VideoDecoder;
+VideoDecoder.isConfigSupported({ codec: "avc1.42E01E", codedWidth: 640, codedHeight: 360 })
+  .then((r) => { document.title += " h264:" + r.supported; })
+  .catch((e) => { document.title += " h264:error(" + e.name + ": " + e.message + ")"; });
+</script>
+HTML
+chmod 755 "$check_dir"
+chmod 644 "$check_dir/check.html"
+out="$(docker run --rm -v "$check_dir:/check:ro" --entrypoint chromium hornbill-render:test \
+  --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --user-data-dir=/tmp/chrome-check \
+  --virtual-time-budget=5000 --dump-dom file:///check/check.html 2>/dev/null || true)"
+title="$(echo "$out" | grep -o '<title>[^<]*' | sed 's/<title>//' || true)"
+echo "result: $title"
+echo "$title" | grep -q "h264:true" || fail "Chromium in the render image can't decode H.264 with WebCodecs ($title)"

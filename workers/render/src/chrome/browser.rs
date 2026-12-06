@@ -33,6 +33,17 @@ impl std::str::FromStr for ChromeGl {
     }
 }
 
+/// `scheme://host[:port]` of an http(s) URL.
+#[must_use]
+pub fn origin_of(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let host = rest.split(['/', '#', '?']).next()?;
+    (!host.is_empty()).then(|| format!("{scheme}://{host}"))
+}
+
 /// Command-line flags for a headless render.
 #[must_use]
 pub fn chrome_args(gl: ChromeGl, extra: &[String], user_data_dir: &Path, url: &str) -> Vec<String> {
@@ -74,6 +85,14 @@ pub fn chrome_args(gl: ChromeGl, extra: &[String], user_data_dir: &Path, url: &s
             args.push("--enable-features=Vulkan".into());
             args.push("--enable-gpu-rasterization".into());
         }
+    }
+    // WebCodecs (video decoding) only exists in secure contexts. Inside the
+    // cluster the page is plain http://hornbill-web:3000, which isn't one
+    // (only https and localhost are), so treat the web app's origin as secure.
+    if let Some(origin) = origin_of(url).filter(|origin| origin.starts_with("http://")) {
+        args.push(format!(
+            "--unsafely-treat-insecure-origin-as-secure={origin}"
+        ));
     }
     args.extend(extra.iter().cloned());
     args.push(format!("--user-data-dir={}", user_data_dir.display()));
@@ -179,6 +198,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn origins() {
+        assert_eq!(
+            origin_of("http://hornbill-web:3000/render/1#a=b").as_deref(),
+            Some("http://hornbill-web:3000")
+        );
+        assert_eq!(
+            origin_of("https://h.example?x").as_deref(),
+            Some("https://h.example")
+        );
+        assert_eq!(origin_of("file:///x"), None);
+        assert_eq!(origin_of("nonsense"), None);
+    }
+
+    #[test]
     fn args_pick_the_gl_backend_and_end_with_the_url() {
         let soft = chrome_args(
             ChromeGl::Swiftshader,
@@ -196,6 +229,26 @@ mod tests {
         assert!(gpu.contains(&"--use-angle=vulkan".to_owned()));
         assert!(gpu.contains(&"--foo".to_owned()));
         assert_eq!("GPU".parse::<ChromeGl>().unwrap(), ChromeGl::Gpu);
+
+        let cluster = chrome_args(
+            ChromeGl::Swiftshader,
+            &[],
+            Path::new("/p"),
+            "http://hornbill-web:3000/render/1#worker=x",
+        );
+        assert!(
+            cluster.contains(
+                &"--unsafely-treat-insecure-origin-as-secure=http://hornbill-web:3000".to_owned()
+            ),
+            "WebCodecs needs a secure context: {cluster:?}"
+        );
+        let https = chrome_args(
+            ChromeGl::Swiftshader,
+            &[],
+            Path::new("/p"),
+            "https://h.example/render/1",
+        );
+        assert!(!https.iter().any(|arg| arg.starts_with("--unsafely-treat")));
         assert!("opengl".parse::<ChromeGl>().is_err());
     }
 }
