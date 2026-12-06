@@ -18,7 +18,17 @@ import type {
 	TranscriptionLanguage,
 	TranscriptionProgress,
 } from "@/transcription/types";
-import { transcriptionService } from "@/services/transcription/service";
+import { TRANSCRIPTION_MODELS } from "@/transcription/models";
+import {
+	TranscriptionJobFailedError,
+	chooseTranscriptionTarget,
+	serverDeviceLabel,
+	transcribeWithFallback,
+	type TranscriptionPreference,
+	type TranscriptionSettings,
+	type TranscriptionTarget,
+} from "@/services/transcription/providers";
+import { useTranscription } from "@/services/transcription/providers/use-transcription";
 import { decodeAudioToFloat32 } from "@/media/audio";
 import { buildCaptionChunks } from "@/transcription/caption";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
@@ -30,7 +40,16 @@ import {
 	SectionField,
 	SectionFields,
 } from "@/components/section";
-import { AlertCircleIcon, CloudUploadIcon } from "@hugeicons/core-free-icons";
+import {
+	AlertCircleIcon,
+	ArrowDownIcon,
+	CloudUploadIcon,
+} from "@hugeicons/core-free-icons";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
 	Tooltip,
@@ -57,6 +76,22 @@ type ProcessingAction =
 	| { type: "update_step"; step: string }
 	| { type: "succeed"; warnings: string[] }
 	| { type: "fail"; error: string };
+
+const PREFERENCE_LABELS: Record<TranscriptionPreference, string> = {
+	auto: "Server when available",
+	server: "Server",
+	browser: "This device",
+};
+
+const BACKEND_LABELS: Record<TranscriptionSettings["serverBackend"], string> = {
+	default: "Server default",
+	"faster-whisper": "faster-whisper",
+	onnx: "ONNX (experimental)",
+};
+
+function isAbortError(error: unknown): boolean {
+	return error instanceof DOMException && error.name === "AbortError";
+}
 
 const IDLE_STATE: ProcessingState = {
 	status: "idle",
@@ -89,7 +124,13 @@ export function Captions() {
 	const [processing, dispatch] = useReducer(processingReducer, IDLE_STATE);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const abortRef = useRef<AbortController | null>(null);
+	const [cancellable, setCancellable] = useState(false);
+	const [offerDevice, setOfferDevice] = useState(false);
 	const editor = useEditor();
+	const { serverMode, settings, updateSettings, health, refreshHealth, providers } =
+		useTranscription();
+	const serverDevice = serverDeviceLabel({ health });
 
 	const isProcessing = processing.status === "processing";
 
@@ -104,7 +145,12 @@ export function Captions() {
 				step: `Loading model ${Math.round(progress.progress)}%`,
 			});
 		} else if (progress.status === "transcribing") {
-			dispatch({ type: "update_step", step: "Transcribing..." });
+			const message = progress.message ?? "Transcribing...";
+			const percent = Math.round(progress.progress);
+			dispatch({
+				type: "update_step",
+				step: percent > 0 ? `${message} ${percent}%` : message,
+			});
 		}
 	};
 
@@ -117,8 +163,14 @@ export function Captions() {
 		return trackId !== null;
 	};
 
-	const handleGenerateTranscript = async () => {
+	/** `force`: run there and skip the server check (the "on this device" retry). */
+	const runTranscription = async ({
+		force,
+	}: { force?: TranscriptionTarget } = {}) => {
 		dispatch({ type: "start", step: "Extracting audio..." });
+		setOfferDevice(false);
+		const controller = new AbortController();
+		abortRef.current = controller;
 		try {
 			const audioBlob = await extractTimelineAudio({
 				tracks: editor.scenes.getActiveScene().tracks,
@@ -132,10 +184,35 @@ export function Captions() {
 				sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
 			});
 
-			const result = await transcriptionService.transcribe({
-				audioData: samples,
-				language: selectedLanguage === "auto" ? undefined : selectedLanguage,
-				onProgress: handleProgress,
+			const choice = force
+				? { target: force }
+				: chooseTranscriptionTarget({
+						preference: settings.preference,
+						serverMode,
+						health: await refreshHealth(),
+					});
+			const warnings = choice.notice ? [choice.notice] : [];
+			setCancellable(choice.target === "server");
+
+			const { result } = await transcribeWithFallback({
+				target: choice.target,
+				providers,
+				args: {
+					audio: samples,
+					sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
+					language: selectedLanguage,
+					modelId: settings.modelId,
+					backend:
+						settings.serverBackend === "default"
+							? undefined
+							: settings.serverBackend,
+					onProgress: handleProgress,
+					signal: controller.signal,
+				},
+				onFallback: ({ reason }) => {
+					setCancellable(false);
+					warnings.push(`${reason}, so this ran on your device instead.`);
+				},
 			});
 
 			dispatch({ type: "update_step", step: "Generating captions..." });
@@ -146,9 +223,15 @@ export function Captions() {
 				return;
 			}
 
-			dispatch({ type: "succeed", warnings: [] });
+			dispatch({ type: "succeed", warnings });
 		} catch (error) {
+			if (isAbortError(error)) {
+				dispatch({ type: "succeed", warnings: [] });
+				return;
+			}
 			console.error("Transcription failed:", error);
+			// The server started but failed: let the user choose to retry locally.
+			setOfferDevice(error instanceof TranscriptionJobFailedError);
 			dispatch({
 				type: "fail",
 				error:
@@ -156,7 +239,16 @@ export function Captions() {
 						? error.message
 						: "An unexpected error occurred",
 			});
+		} finally {
+			abortRef.current = null;
+			setCancellable(false);
 		}
+	};
+
+	const handleGenerateTranscript = () => runTranscription();
+
+	const handleCancel = () => {
+		abortRef.current?.abort();
 	};
 
 	const handleImportClick = () => {
@@ -309,18 +401,136 @@ export function Captions() {
 						</SectionField>
 					</SectionFields>
 
-					<Button
-						type="button"
-						className="mt-auto w-full"
-						onClick={handleGenerateTranscript}
-						disabled={isProcessing || activeDiagnostics.length > 0}
-					>
-						{isProcessing && <Spinner className="mr-1" />}
-						{isProcessing ? processing.step : "Generate transcript"}
-					</Button>
+					<Collapsible>
+						<CollapsibleTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="group w-full justify-between px-0"
+							>
+								Advanced
+								<HugeiconsIcon
+									icon={ArrowDownIcon}
+									className="size-4 transition-transform group-data-[state=open]:rotate-180"
+								/>
+							</Button>
+						</CollapsibleTrigger>
+						<CollapsibleContent>
+							<SectionFields className="pt-2">
+								{serverMode && (
+									<SectionField label="Transcribe on">
+										<Select
+											value={settings.preference}
+											onValueChange={(value) =>
+												updateSettings({ preference: value })
+											}
+										>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												{Object.entries(PREFERENCE_LABELS).map(
+													([value, label]) => (
+														<SelectItem key={value} value={value}>
+															{label}
+														</SelectItem>
+													),
+												)}
+											</SelectContent>
+										</Select>
+										<p className="text-muted-foreground text-xs">
+											{serverDevice
+												? `Server transcription is available (${serverDevice}).`
+												: "Server transcription isn't available, so captions are made on this device."}
+										</p>
+									</SectionField>
+								)}
+								<SectionField label="Model">
+									<Select
+										value={settings.modelId}
+										onValueChange={(value) =>
+											updateSettings({ modelId: value })
+										}
+									>
+										<SelectTrigger>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											{TRANSCRIPTION_MODELS.map((model) => (
+												<SelectItem key={model.id} value={model.id}>
+													{model.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</SectionField>
+								{serverMode && settings.preference !== "browser" && (
+									<SectionField label="Server engine">
+										<Select
+											value={settings.serverBackend}
+											onValueChange={(value) =>
+												updateSettings({ serverBackend: value })
+											}
+										>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												{Object.entries(BACKEND_LABELS).map(
+													([value, label]) => (
+														<SelectItem
+															key={value}
+															value={value}
+															disabled={
+																value !== "default" &&
+																health?.transcription?.backends.some(
+																	(backend) =>
+																		backend.name === value && !backend.available,
+																)
+															}
+														>
+															{label}
+														</SelectItem>
+													),
+												)}
+											</SelectContent>
+										</Select>
+									</SectionField>
+								)}
+							</SectionFields>
+						</CollapsibleContent>
+					</Collapsible>
+
+					<div className="mt-auto flex gap-2">
+						<Button
+							type="button"
+							className="flex-1"
+							onClick={handleGenerateTranscript}
+							disabled={isProcessing || activeDiagnostics.length > 0}
+						>
+							{isProcessing && <Spinner className="mr-1" />}
+							{isProcessing ? processing.step : "Generate transcript"}
+						</Button>
+						{isProcessing && cancellable && (
+							<Button type="button" variant="outline" onClick={handleCancel}>
+								Cancel
+							</Button>
+						)}
+					</div>
 					{error && (
-						<div className="bg-destructive/10 border-destructive/20 rounded-md border p-3">
+						<div className="bg-destructive/10 border-destructive/20 flex flex-col gap-2 rounded-md border p-3">
 							<p className="text-destructive text-sm">{error}</p>
+							{offerDevice && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => void runTranscription({ force: "browser" })}
+								>
+									Transcribe on this device instead
+								</Button>
+							)}
 						</div>
 					)}
 					{warnings.length > 0 && (
