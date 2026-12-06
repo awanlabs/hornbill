@@ -25,7 +25,7 @@ you write code.
 ```bash
 git clone <your fork> && cd hornbill
 
-# Databases: "hornbill" (server) and "hornbill_web" (web app's legacy auth)
+# Postgres (database "hornbill") and the Redis used by sound search
 docker compose -f deploy/docker-compose.yml up -d db redis serverless-redis-http
 
 # Editor
@@ -36,7 +36,7 @@ bun dev:web             # http://localhost:3000
 
 # API server and media worker
 export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
-HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # http://localhost:3283/api/docs
+HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # http://localhost:3283/api/docs (dev: no sign-in)
 cargo run -p hornbill-media
 ```
 
@@ -64,7 +64,7 @@ CI runs the same checks via `tests/run.sh` (see `tests/README.md`); run `tests/r
    `#[serde(rename_all = "camelCase")]`.
 2. **Handler** annotated with `#[utoipa::path(...)]` (method, path, tag,
    `operation_id`, every response including errors as `body = Problem`).
-   Take `CurrentUser` for authenticated routes. Use `crate::extract::{Json, Path}`
+   Take `CurrentUser` for authenticated routes (`AdminUser` for admin-only ones). Use `crate::extract::{Json, Path}`
    so bad input returns problem+json.
 3. **Data access** as a function in `crates/hornbill-db` (`sqlx::query!`, scoped
    by `owner_id`, takes `impl PgExecutor`). If a worker needs the same logic,

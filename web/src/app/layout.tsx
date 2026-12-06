@@ -6,6 +6,7 @@ import { TooltipProvider } from "../components/ui/tooltip";
 import { baseMetaData } from "./metadata";
 import { BotIdClient } from "botid/client";
 import { Inter } from "next/font/google";
+import { AuthProvider } from "@/services/auth";
 
 const siteFont = Inter({ subsets: ["latin"] });
 
@@ -45,7 +46,7 @@ export default function RootLayout({
 				>
 					<TooltipProvider>
 						<Toaster />
-						{children}
+						<AuthProvider>{children}</AuthProvider>
 					</TooltipProvider>
 				</ThemeProvider>
 			</body>

@@ -40,10 +40,12 @@ time = { package = "hornbill-time", path = "rust/crates/time", version = "0.1.0"
 
 # External (pinned; check the license before adding anything here, see deny.toml)
 anyhow = "1.0.105"
+argon2 = "0.6.0"
 base64 = "0.23.1"
 axum = "0.8.9"
 bytemuck = { version = "1.25.0", features = ["derive"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde", "std"] }
+getrandom = "0.4.3"
 http-body-util = "0.1.5"
 num-traits = "0.2.19"
 serde = { version = "1.0.228", features = ["derive"] }
@@ -77,3 +79,11 @@ expect_used = "deny"
 panic = "deny"
 dbg_macro = "deny"
 todo = "warn"
+
+# Argon2 is deliberately expensive; unoptimised it makes every dev login and
+# auth test take seconds.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

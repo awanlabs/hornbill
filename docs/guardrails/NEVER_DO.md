@@ -31,3 +31,8 @@ still follow these.
 14. **Never skip the offline cache.** After changing SQL, run
     `cargo sqlx prepare --workspace -- --all-targets` and commit `.sqlx/`.
 15. **Never ship `HORNBILL_AUTH_MODE=dev` beyond localhost.**
+16. **Never store or log a secret in clear text.** Passwords are Argon2id,
+    session tokens and API keys are stored as sha256, and none of them go in
+    logs or error messages.
+17. **Never reveal whether an account exists.** Login failures share one
+    message and one timing (dummy hash verify).

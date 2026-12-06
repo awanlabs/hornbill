@@ -66,7 +66,7 @@ export function Onboarding() {
 						<div className="space-y-3">
 							<Title title={getStepTitle()} />
 							<Description
-								description="Found a bug or have an idea? Use the feedback button in the editor header to let us know."
+								description="Found a bug or have an idea? Open an issue on the Hornbill repository."
 							/>
 						</div>
 						<NextButton onClick={handleClose}>Finish</NextButton>

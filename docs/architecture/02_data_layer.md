@@ -9,6 +9,8 @@ Migrations so far:
 - `0001_init.sql`: users, projects, revisions, jobs
 - `0002_project_thumbnail.sql`
 - `0003_assets.sql`: assets, asset_files, uploads
+- `0004_project_media.sql`
+- `0005_auth.sql`: password hash, admin flag and disable on users; sessions; api_keys
 
 The remaining tables arrive in their roadmap step.
 
@@ -24,15 +26,28 @@ erDiagram
     assets ||--o{ captions : "later"
     projects ||--o{ exports : "later"
     assets |o--o{ projects : cover
-    users ||--o{ api_keys : "later"
+    users ||--o{ api_keys : owns
+    users ||--o{ sessions : "signed in"
 
     users {
         uuid id PK
-        text email UK
-        text oidc_sub UK "nullable"
+        text email UK "lowercase (CHECK)"
+        text oidc_sub UK "nullable; OIDC later"
         text display_name
+        text password_hash "Argon2id PHC; NULL = can't log in (dev user)"
+        bool is_admin
+        timestamptz disabled_at "NULL = active"
         timestamptz created_at
         timestamptz updated_at
+    }
+    sessions {
+        uuid id PK
+        uuid user_id FK "ON DELETE CASCADE"
+        bytea token_hash UK "sha256 of the cookie token"
+        text user_agent
+        timestamptz expires_at
+        timestamptz last_seen_at
+        timestamptz created_at
     }
     projects {
         uuid id PK
@@ -125,9 +140,12 @@ erDiagram
     }
     api_keys {
         uuid id PK
-        uuid user_id FK
+        uuid user_id FK "ON DELETE CASCADE"
         text name
-        text key_hash
+        text prefix "shown in the UI"
+        bytea key_hash UK "sha256"
+        timestamptz last_used_at
+        timestamptz created_at
     }
 ```
 
@@ -177,4 +195,3 @@ cargo sqlx prepare --workspace -- --all-targets
 | Database | Owner | Contents |
 |---|---|---|
 | `hornbill` | `hornbill-server` (sqlx migrations) | everything above |
-| `hornbill_web` | web (drizzle) | OpenCut's legacy better-auth tables and feedback; removed when OIDC lands |

@@ -10,10 +10,12 @@
 //! lives in `crates/`.
 
 use axum::Router;
+use axum::middleware;
 use axum::routing::get;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::trace::TraceLayer;
-use utoipa::OpenApi;
+use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
+use utoipa::{Modify, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_scalar::{Scalar, Servable};
 
@@ -35,7 +37,14 @@ pub use state::{AppState, Auth};
     ),
     // Types used only as path parameters are not collected automatically.
     components(schemas(hornbill_core::UploadId)),
+    modifiers(&SecuritySchemes),
+    // Every endpoint needs a session cookie or an API key unless it says
+    // otherwise (`security(())`).
+    security(("session" = []), ("apiKey" = [])),
     tags(
+        (name = "auth", description = "Sign-in, sessions and first-run setup"),
+        (name = "api-keys", description = "API keys for scripts, mobile and MCP clients"),
+        (name = "admin", description = "User management (admins only)"),
         (name = "server", description = "Server status"),
         (name = "projects", description = "Projects and their timeline documents"),
         (name = "uploads", description = "Resumable uploads (tus 1.0.0)"),
@@ -44,11 +53,36 @@ pub use state::{AppState, Auth};
 )]
 struct ApiDoc;
 
+struct SecuritySchemes;
+
+impl Modify for SecuritySchemes {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.add_security_scheme(
+            "session",
+            SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::with_description(
+                auth::cookie::SESSION_COOKIE,
+                "Browser session, set by /api/auth/login or /api/auth/setup",
+            ))),
+        );
+        components.add_security_scheme(
+            "apiKey",
+            SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::with_description(
+                auth::API_KEY_HEADER,
+                "API key created under /api/api-keys",
+            ))),
+        );
+    }
+}
+
 fn api_router() -> OpenApiRouter<AppState> {
     OpenApiRouter::with_openapi(ApiDoc::openapi()).nest(
         "/api",
         OpenApiRouter::new()
             .merge(routes::health::router())
+            .merge(routes::auth::router())
+            .merge(routes::api_keys::router())
+            .merge(routes::admin_users::router())
             .merge(routes::projects::router())
             .merge(routes::project_media::router())
             .merge(routes::uploads::router())
@@ -76,6 +110,10 @@ pub fn app(state: AppState) -> Router {
             }),
         )
         .merge(Scalar::with_url("/api/docs", api))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::csrf_guard,
+        ))
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(TraceLayer::new_for_http())
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))

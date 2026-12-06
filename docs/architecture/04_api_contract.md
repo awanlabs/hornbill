@@ -148,14 +148,40 @@ where it comes from: `services/media-sync/`.
 
 ## Auth
 
-Handlers take a `CurrentUser` extractor; the resolution strategy lives in
-`server/src/auth.rs` only.
+Local accounts, Immich style ([ADR-010](../decisions/ADR-010-local-accounts.md)).
+Handlers take `CurrentUser` (anyone signed in) or `AdminUser` (403 for
+others). How a request is authenticated is decided in `server/src/auth/` only:
+
+1. `HORNBILL_AUTH_MODE=dev`: the dev user (an admin), no credentials needed
+2. `x-api-key: hbk_…`: an API key (a wrong key is 401, never a fall-through)
+3. `hornbill_session` cookie: a browser session
 
 | `HORNBILL_AUTH_MODE` | Behaviour |
 |---|---|
-| `none` (default) | Authenticated endpoints return 401 |
+| `local` (default) | Accounts with passwords, sessions and API keys |
 | `dev` | Every request is the local dev user. Never expose. |
-| *(later)* `oidc` | OIDC sessions + API keys |
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/auth/status` | anyone | `{ mode, setupRequired, user }`; never 401 |
+| `POST /api/auth/setup` | first visitor | creates the admin and signs in; 409 afterwards |
+| `POST /api/auth/login` | anyone | 401 with one message for every failure; 429 + `Retry-After` |
+| `POST /api/auth/logout` | anyone | deletes the session, clears the cookie |
+| `GET /api/auth/me` | signed in | |
+| `POST /api/auth/password` | signed in | needs the current password; signs out other sessions |
+| `GET/POST /api/api-keys`, `DELETE /api/api-keys/{id}` | signed in | the secret is returned once |
+| `GET/POST /api/admin/users`, `PATCH/DELETE /api/admin/users/{id}` | admin | can't disable, demote or delete yourself; at least one active admin |
+
+Config:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HORNBILL_PUBLIC_URL` | unset | Origin of the web app. When set, cookie-authenticated writes must send a matching `Origin` (CSRF). Set it for any exposed server. |
+| `HORNBILL_COOKIE_SECURE` | `true` | Mark the cookie `Secure`. Set `false` only for plain HTTP other than localhost (Safari won't keep Secure cookies on `http://localhost`). |
+
+In the OpenAPI spec every operation requires the `session` or `apiKey` scheme
+unless it declares `security(())` (health, tus OPTIONS, the public auth
+endpoints).
 
 ## Adding an endpoint
 

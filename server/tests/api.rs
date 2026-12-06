@@ -83,11 +83,11 @@ async fn health_reports_database_and_queue(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
-async fn projects_require_auth_when_disabled(pool: PgPool) {
+async fn projects_require_sign_in_with_local_accounts(pool: PgPool) {
     let app = app(AppState::new(
         pool,
         LocalFs::new(std::env::temp_dir()),
-        Auth::Disabled,
+        Auth::Local,
     ));
     let (status, content_type, body) = send(&app, "GET", "/api/projects", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
