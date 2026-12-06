@@ -17,8 +17,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "hornbill.labels" . | nindent 8 }}
-        {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "media") | nindent 8 }}
+        {{- include "hornbill.podLabels" (dict "ctx" . "component" "media") | nindent 8 }}
       {{- with .Values.media.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}

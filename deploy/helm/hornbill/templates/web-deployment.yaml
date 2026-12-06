@@ -13,8 +13,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "hornbill.labels" . | nindent 8 }}
-        {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "web") | nindent 8 }}
+        {{- include "hornbill.podLabels" (dict "ctx" . "component" "web") | nindent 8 }}
       {{- with .Values.web.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}

@@ -115,8 +115,9 @@ jobs:
       - uses: azure/setup-helm@v4
         with:
           version: v3.18.4
-      - name: Install kubeconform
+      - name: Install kubeconform and PyYAML (duplicate-key check)
         run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-yaml
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
             | sudo tar -xz -C /usr/local/bin kubeconform
       - name: Lint, render and validate the chart

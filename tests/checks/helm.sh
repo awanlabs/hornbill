@@ -3,6 +3,8 @@ set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 # check: Helm chart lints and renders valid manifests for each ci/ values file
 need helm
+need python3
+python3 -c 'import yaml' 2>/dev/null || skip "PyYAML is not installed (pip install pyyaml)"
 CHART=deploy/helm/hornbill
 KUBE_VERSION=1.31.0
 
@@ -33,6 +35,38 @@ if grep -q 'podAffinity' "$rendered/external-db-values.yaml"; then fail "RWX lib
 if grep -q 'kind: StatefulSet' "$rendered/external-db-values.yaml"; then fail "postgres.enabled=false still renders Postgres"; fi
 grep -q 'kind: Ingress' "$rendered/ingress-values.yaml" || fail "ingress.enabled did not render an Ingress"
 if grep -q 'kind: CronJob' "$rendered/ingress-values.yaml"; then fail "backup.enabled=false still renders the CronJob"; fi
+
+step "no duplicate keys (Kubernetes rejects them; helm doesn't notice)"
+python3 - "$rendered"/*.yaml <<'PY' || fail "rendered manifests contain duplicate keys"
+import sys
+import yaml
+
+class StrictLoader(yaml.SafeLoader):
+    pass
+
+def construct_mapping(loader, node, deep=False):
+    seen = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"duplicate key {key!r}", key_node.start_mark)
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep)
+
+StrictLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_mapping)
+
+failed = False
+for path in sys.argv[1:]:
+    with open(path) as handle:
+        try:
+            list(yaml.load_all(handle, Loader=StrictLoader))
+        except yaml.YAMLError as error:
+            print(f"{path}: {error}")
+            failed = True
+sys.exit(1 if failed else 0)
+PY
 
 if command -v kubeconform >/dev/null 2>&1; then
   step "kubeconform (Kubernetes $KUBE_VERSION schemas)"

@@ -36,6 +36,19 @@ app.kubernetes.io/instance: {{ .ctx.Release.Name }}
 app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
+{{/*
+Labels for a component's pods: the selector labels plus the descriptive ones
+(never both sets of common labels, which would repeat keys).
+*/}}
+{{- define "hornbill.podLabels" -}}
+{{ include "hornbill.selectorLabels" . }}
+app.kubernetes.io/version: {{ .ctx.Chart.AppVersion | quote }}
+app.kubernetes.io/part-of: hornbill
+{{- with .ctx.Values.commonLabels }}
+{{ toYaml . }}
+{{- end }}
+{{- end }}
+
 {{- define "hornbill.image" -}}
 {{- printf "%s/%s:%s" .Values.image.registry .Values.image.repository (default .Chart.AppVersion .Values.image.tag) }}
 {{- end }}

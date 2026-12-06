@@ -15,8 +15,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "hornbill.labels" . | nindent 8 }}
-        {{- include "hornbill.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 8 }}
+        {{- include "hornbill.podLabels" (dict "ctx" . "component" "postgres") | nindent 8 }}
     spec:
       securityContext:
         # The official image's postgres user.
