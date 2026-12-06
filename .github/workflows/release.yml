@@ -55,12 +55,13 @@ jobs:
             grep -q "\"version\": \"$code\"" "$file" || { echo "::error::$file is not at $code"; exit 1; }
           done
           grep -q "^appVersion: \"$code\"" deploy/helm/hornbill/Chart.yaml || { echo "::error::Chart.yaml appVersion is not $code"; exit 1; }
+          grep -q "^version = \"$code\"" machine-learning/pyproject.toml || { echo "::error::machine-learning/pyproject.toml is not at $code"; exit 1; }
           channel="${BASH_REMATCH[5]}"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
           if [ -n "$channel" ]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
 
   image:
-    name: ${{ matrix.image }}
+    name: ${{ matrix.image }}${{ matrix.suffix }}
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -79,6 +80,17 @@ jobs:
             dockerfile: deploy/Dockerfile
             target: render
             description: Hornbill render worker with Chromium (server export, chrome engine)
+          - image: hornbill-machine-learning
+            context: machine-learning
+            dockerfile: machine-learning/Dockerfile
+            build_args: DEVICE=cpu
+            description: Hornbill machine learning (speech-to-text), CPU
+          - image: hornbill-machine-learning
+            context: machine-learning
+            dockerfile: machine-learning/Dockerfile
+            build_args: DEVICE=cuda
+            suffix: -cuda
+            description: Hornbill machine learning (speech-to-text), NVIDIA CUDA
           - image: hornbill-web
             dockerfile: web/Dockerfile
             target: runner
@@ -99,7 +111,10 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           # `latest` is set explicitly below, for stable releases only.
-          flavor: latest=false
+          # The CUDA ML image gets every tag with a "-cuda" suffix.
+          flavor: |
+            latest=false
+            suffix=${{ matrix.suffix }},onlatest=true
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
@@ -114,15 +129,16 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ matrix.context || '.' }}
           file: ${{ matrix.dockerfile }}
           target: ${{ matrix.target }}
+          build-args: ${{ matrix.build_args }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          cache-from: type=gha,scope=${{ matrix.image }}${{ matrix.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}${{ matrix.suffix }}
 
   # Release notes are generated from merged PRs, grouped by label
   # (.github/release.yml).
@@ -145,6 +161,8 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/hornbill-server:${{ needs.verify.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/hornbill-render:${{ needs.verify.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/hornbill-web:${{ needs.verify.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/hornbill-machine-learning:${{ needs.verify.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/hornbill-machine-learning:${{ needs.verify.outputs.version }}-cuda
             ```
 
             Helm: the chart at this tag installs these images by default (its

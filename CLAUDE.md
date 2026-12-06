@@ -16,7 +16,8 @@ reintroduce OpenCut branding.
 |---|---|---|
 | `server/` | Rust | axum API, `routes/*` + `error.rs` + `auth/` (sessions, API keys, CSRF); bin `openapi` prints the spec |
 | `workers/media`, `workers/render` | Rust | `JobHandler` impls run by `hornbill_queue::Worker` |
-| `workers/ml` | Python | planned; claims jobs with the SQL in `docs/architecture/03_job_queue.md` |
+| `machine-learning/` | Python | ML inference service (FastAPI, uv): faster-whisper (default) or ONNX backends; stateless (ADR-014) |
+| `workers/ml` | Rust | planned: claims `ml.transcribe`, holds the GPU slot, calls `machine-learning/` |
 | `crates/hornbill-core` | Rust | ids, `JobKind`, `WorkerRole`, job payloads (pure) |
 | `crates/hornbill-timeline` | Rust | project document model (= web `SerializedProject` v31), validation (pure) |
 | `crates/hornbill-db` | Rust | pool, `migrations/`, repositories (`impl PgExecutor`) |
@@ -43,6 +44,7 @@ cargo sqlx prepare --workspace -- --all-targets   # after any SQL change; commit
 open-api/bin/generate.sh                      # after any route/DTO change; commit open-api/
 
 HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # :3283, docs at /api/docs
+(cd machine-learning && uv sync --extra cpu && uv run pytest && uv run hornbill-ml)   # ML on :3003
 cargo run -p hornbill-media
 
 bun run build:wasm && bun install && bun dev:web       # editor on :3000 (needs the server; or NEXT_PUBLIC_HORNBILL_BROWSER_ONLY=true)
