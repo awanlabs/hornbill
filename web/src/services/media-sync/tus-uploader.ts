@@ -1,4 +1,5 @@
 import * as tus from "tus-js-client";
+import { guessMimeType } from "@/media/mime";
 import type { Uploader } from "./types";
 
 /** 50 MB: comfortably under Cloudflare Tunnel's 100 MB request limit. */
@@ -48,7 +49,11 @@ export function createTusUploader({
 					removeFingerprintOnSuccess: true,
 					metadata: {
 						filename: file.name,
-						filetype: file.type || "application/octet-stream",
+						// The server accepts video/*, image/* and audio/* only.
+						filetype:
+							file.type ||
+							guessMimeType({ name: file.name }) ||
+							"application/octet-stream",
 					},
 					onProgress: (sent, total) => onProgress(total > 0 ? sent / total : 0),
 					onAfterResponse: (_req, res) => {
