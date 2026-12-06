@@ -48,6 +48,7 @@ import {
 import { MASKABLE_ELEMENT_TYPES } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { cn } from "@/utils/ui";
+import { MediaSyncBadge } from "./media-sync-badge";
 import {
 	CloudUploadIcon,
 	GridViewIcon,
@@ -227,6 +228,7 @@ export function MediaView() {
 							items={filteredMediaItems}
 							mode={mediaViewMode}
 							onRemove={handleRemove}
+							projectId={activeProject?.metadata.id}
 						/>
 					</SelectableSurface>
 				)}
@@ -342,9 +344,11 @@ function MediaItemList({
 	items,
 	mode,
 	onRemove,
+	projectId,
 }: {
 	items: MediaAsset[];
 	mode: MediaViewMode;
+	projectId?: string;
 	onRemove: ({
 		event,
 		ids,
@@ -368,10 +372,17 @@ function MediaItemList({
 						<MediaAssetDraggable
 							item={item}
 							preview={
-								<MediaPreview
-									item={item}
-									variant={isGrid ? "grid" : "compact"}
-								/>
+								<div className="relative size-full">
+									<MediaPreview
+										item={item}
+										variant={isGrid ? "grid" : "compact"}
+									/>
+									<MediaSyncBadge
+										item={item}
+										projectId={projectId}
+										compact={!isGrid}
+									/>
+								</div>
 							}
 							variant={isGrid ? "card" : "compact"}
 							isRounded={isGrid ? false : undefined}

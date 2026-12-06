@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO project_media (project_id, media_id, asset_id)\n        SELECT p.id, $3, a.id\n        FROM projects p, assets a\n        WHERE p.id = $1 AND p.owner_id = $4 AND a.id = $2 AND a.owner_id = $4\n        ON CONFLICT (project_id, media_id) DO UPDATE SET asset_id = EXCLUDED.asset_id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec9057a647de63cb109f2b141a309275707420de83ca40b97cf02397e506ea11"
+}

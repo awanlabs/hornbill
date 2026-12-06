@@ -80,6 +80,9 @@ path up front ([06 Client fallback](06_client_fallback.md)). `gpu` reports
 | GET | `/api/projects/{id}` | `{ project, document \| null }` |
 | PUT | `/api/projects/{id}/document` | `{ baseVersion, document }` → `{ version }`; 409 / 422 |
 | DELETE | `/api/projects/{id}` | 204; 404 if not yours or missing |
+| GET | `/api/projects/{id}/media` | the project's media: `[{ mediaId, asset, files }]` |
+| PUT | `/api/projects/{id}/media/{mediaId}` | `{ assetId }`: link the editor's media id to your asset (idempotent) |
+| DELETE | `/api/projects/{id}/media/{mediaId}` | unlink; the asset stays in your library |
 | OPTIONS | `/api/uploads` | tus capabilities (`Tus-Version`, `Tus-Extension`, `Tus-Max-Size`) |
 | POST | `/api/uploads` | start a tus upload: `Upload-Length`, `Upload-Metadata` (`filename`, `filetype`) → 201, `Location: uploads/{id}` |
 | HEAD | `/api/uploads/{id}` | `Upload-Offset` to resume from; `Hornbill-Asset-Id` once finished |
@@ -121,9 +124,27 @@ things:
   retries every 5 s.
 - **Other 4xx:** shows the server's message.
 
-Media files still live in the browser (per project, in OPFS). Opening a
-server-saved project on another device shows its timeline without media until
-uploads land (roadmap step 1b).
+### Media in server mode
+
+`MediaAsset.file` stays a local `File` (preview, export, audio and
+transcription all read it through mediabunny's `BlobSource`). What changes is
+where it comes from: `services/media-sync/`.
+
+- **Import:** the clip is usable immediately (local file, cached in OPFS).
+  `MediaSync` uploads it in the background over tus (50 MB chunks,
+  resumable), links it to the project (`PUT …/media/{mediaId}`), then polls the
+  asset until it is `ready`. The assets panel shows *Uploading %*,
+  *Processing* or *Upload failed (Retry)*.
+- **Open:** `hydrateProjectMedia` lists the project's server media. Clips
+  already in this browser use the local file; others are downloaded (the
+  **proxy** for video, the original for images and audio) and cached in OPFS
+  with `quality: "proxy" | "original"`. Local media the server lacks is
+  queued for upload.
+- **Remove / undo:** removal unlinks on the server; undo relinks using the
+  known asset id (no re-upload).
+- **Export:** proxy-quality clips are swapped for their originals first
+  (`ensureOriginals`). If that download fails, the export fails with a clear
+  error.
 
 ## Auth
 

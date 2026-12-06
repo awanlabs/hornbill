@@ -320,6 +320,22 @@ export class ProjectManager {
 		this.exportState = { isExporting: true, progress: 0, result: null };
 		this.notify();
 
+		// Clips opened from the server may be low-res proxies: export from
+		// the originals.
+		try {
+			await this.editor.media.ensureOriginalsForExport();
+		} catch (error) {
+			const result: ExportResult = {
+				success: false,
+				error: `Couldn't download the original media for export: ${
+					error instanceof Error ? error.message : String(error)
+				}`,
+			};
+			this.exportState = { isExporting: false, progress: 0, result };
+			this.notify();
+			return result;
+		}
+
 		const result = await this.editor.renderer.exportProject({
 			options,
 			onProgress: ({ progress }) => {

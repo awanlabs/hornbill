@@ -27,6 +27,14 @@ export interface MediaAssetData {
 	hasAudio?: boolean;
 	ephemeral?: boolean;
 	thumbnailUrl?: string;
+	/**
+	 * "proxy" when the local file is the server's low-res edit proxy (opened
+	 * on another device); export swaps in the original first. Absent means
+	 * original.
+	 */
+	quality?: "original" | "proxy";
+	/** The server asset this media is linked to (server mode). */
+	serverAssetId?: string;
 }
 
 export type SerializedScene = Omit<TScene, "createdAt" | "updatedAt"> & {
