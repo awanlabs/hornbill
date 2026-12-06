@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE exports\n        SET status = 'ready', progress = 1, output_path = $2, size_bytes = $3, finished_at = now()\n        WHERE id = $1 AND status = 'rendering'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "47f47c02446651936c057302c12d0aac7a7444fb0b8f602d42dff2adaa2e1ea9"
+}

@@ -230,7 +230,7 @@ async fn download_file(
 }
 
 /// Stream a file from storage with `Range` support and our content type.
-async fn serve_stored(
+pub(crate) async fn serve_stored(
     state: &AppState,
     stored_path: &str,
     mime: &str,

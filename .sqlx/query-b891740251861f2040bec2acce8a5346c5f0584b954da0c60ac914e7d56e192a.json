@@ -1,0 +1,279 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id AS \"id: ExportId\", owner_id AS \"owner_id: UserId\", project_id AS \"project_id: ProjectId\",\n           project_version, preset AS \"preset: Json<ExportPreset>\",\n           engine_requested AS \"engine_requested: RenderEngine\",\n           encoder_requested AS \"encoder_requested: VideoEncoder\",\n           engine_used AS \"engine_used: RenderEngine\", encoder_used AS \"encoder_used: VideoEncoder\",\n           status AS \"status: ExportStatus\", progress, output_path, size_bytes, error,\n           job_id AS \"job_id: JobId\", created_at, finished_at\n        FROM exports\n        WHERE owner_id = $1 AND ($2::uuid IS NULL OR project_id = $2)\n        ORDER BY created_at DESC\n        LIMIT $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ExportId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: UserId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id: ProjectId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "project_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "project_version"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "preset: Json<ExportPreset>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "preset"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "engine_requested: RenderEngine",
+        "type_info": {
+          "Custom": {
+            "name": "render_engine",
+            "kind": {
+              "Enum": [
+                "chrome",
+                "native",
+                "auto"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "engine_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "encoder_requested: VideoEncoder",
+        "type_info": {
+          "Custom": {
+            "name": "video_encoder",
+            "kind": {
+              "Enum": [
+                "auto",
+                "nvenc",
+                "cpu"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "encoder_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "engine_used: RenderEngine",
+        "type_info": {
+          "Custom": {
+            "name": "render_engine",
+            "kind": {
+              "Enum": [
+                "chrome",
+                "native",
+                "auto"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "engine_used"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "encoder_used: VideoEncoder",
+        "type_info": {
+          "Custom": {
+            "name": "video_encoder",
+            "kind": {
+              "Enum": [
+                "auto",
+                "nvenc",
+                "cpu"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "encoder_used"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "status: ExportStatus",
+        "type_info": {
+          "Custom": {
+            "name": "export_status",
+            "kind": {
+              "Enum": [
+                "queued",
+                "rendering",
+                "ready",
+                "failed",
+                "cancelled"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "progress",
+        "type_info": "Float4",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "progress"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "output_path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "output_path"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "size_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "size_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "error"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "job_id: JobId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "job_id"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "finished_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exports",
+            "name": "finished_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "b891740251861f2040bec2acce8a5346c5f0584b954da0c60ac914e7d56e192a"
+}

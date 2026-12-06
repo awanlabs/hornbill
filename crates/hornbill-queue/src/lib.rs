@@ -21,8 +21,9 @@ mod ops;
 mod worker;
 
 pub use ops::{
-    ClaimedJob, EnqueueOptions, QueueError, backoff, claim, complete, enqueue, enqueue_payload,
-    fail, heartbeat, queue_depth, requeue_expired, set_progress,
+    ClaimedJob, ConcurrencySlot, EnqueueOptions, QueueError, SlotUsage, WorkerInfo, backoff,
+    cancel, claim, complete, enqueue, enqueue_payload, fail, forget_worker, heartbeat,
+    live_workers, queue_depth, report_worker, requeue_expired, set_progress, slot_usage,
 };
 pub use worker::{JobContext, JobError, JobHandler, Worker, WorkerOptions};
 

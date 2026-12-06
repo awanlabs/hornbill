@@ -35,6 +35,10 @@ if grep -q 'podAffinity' "$rendered/external-db-values.yaml"; then fail "RWX lib
 if grep -q 'kind: StatefulSet' "$rendered/external-db-values.yaml"; then fail "postgres.enabled=false still renders Postgres"; fi
 grep -q 'kind: Ingress' "$rendered/ingress-values.yaml" || fail "ingress.enabled did not render an Ingress"
 if grep -q 'kind: CronJob' "$rendered/ingress-values.yaml"; then fail "backup.enabled=false still renders the CronJob"; fi
+if grep -q 'component: render' "$rendered/default-values.yaml"; then fail "render is off by default"; fi
+grep -q 'runtimeClassName: nvidia' "$rendered/render-values.yaml" || fail "render should use the NVIDIA runtime class"
+grep -q 'nvidia.com/gpu: 1' "$rendered/render-values.yaml" || fail "render should request one GPU"
+grep -q 'compute,utility,video' "$rendered/render-values.yaml" || fail "render needs NVIDIA video capabilities for NVENC"
 
 step "no duplicate keys (Kubernetes rejects them; helm doesn't notice)"
 python3 - "$rendered"/*.yaml <<'PY' || fail "rendered manifests contain duplicate keys"

@@ -12,6 +12,7 @@ use sqlx::postgres::{PgPool, PgPoolOptions};
 
 pub mod api_keys;
 pub mod assets;
+pub mod exports;
 pub mod project_media;
 pub mod projects;
 pub mod sessions;

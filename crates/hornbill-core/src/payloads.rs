@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AssetId, JobKind};
+use crate::{AssetId, ExportId, JobKind};
 
 /// A payload that belongs to exactly one [`JobKind`].
 pub trait JobPayload: Serialize + for<'de> Deserialize<'de> + Send + 'static {
@@ -53,4 +53,14 @@ pub struct MediaProxy {
 
 impl JobPayload for MediaProxy {
     const KIND: JobKind = JobKind::MediaProxy;
+}
+
+/// Render a server export (`exports` row) to an MP4.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenderExport {
+    pub export_id: ExportId,
+}
+
+impl JobPayload for RenderExport {
+    const KIND: JobKind = JobKind::RenderExport;
 }

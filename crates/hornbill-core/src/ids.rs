@@ -82,6 +82,10 @@ define_id!(
     /// A resumable (tus) upload in progress.
     UploadId
 );
+define_id!(
+    /// A server export of a project.
+    ExportId
+);
 
 #[cfg(test)]
 mod tests {

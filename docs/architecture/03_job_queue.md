@@ -39,23 +39,38 @@ stateDiagram-v2
 
 ## SQL contract (for non-Rust workers)
 
-Claim the next job of your kinds, leasing it for `lease_secs`:
+Claim the next job of your kinds, leasing it for `lease_secs`. `$keys` and
+`$slots` are parallel arrays of the concurrency slots you hold (see
+[Concurrency slots](#concurrency-slots-gpu)): an ML worker on the GPU node
+passes `keys = {gpu}`, `slots = {gpu:<node name>}`. Run it in a transaction
+that first takes `pg_advisory_xact_lock(hashtext('hornbill.slot:' || slot))`
+for each slot, in sorted order:
 
 ```sql
 UPDATE jobs
 SET status = 'running', attempts = attempts + 1, locked_by = $worker_id,
     locked_until = now() + make_interval(secs => $lease_secs),
-    progress = NULL, updated_at = now()
+    progress = NULL, updated_at = now(),
+    concurrency_slot = CASE WHEN jobs.concurrency_key IS NULL THEN NULL
+        ELSE ($slots::text[])[array_position($keys::text[], jobs.concurrency_key)] END
 WHERE id = (
-    SELECT id FROM jobs
-    WHERE status = 'queued' AND kind = ANY($kinds) AND run_after <= now()
-      AND attempts < max_attempts
-    ORDER BY priority DESC, run_after
+    SELECT j.id FROM jobs j
+    WHERE j.status = 'queued' AND j.kind = ANY($kinds) AND j.run_after <= now()
+      AND j.attempts < j.max_attempts
+      AND (j.concurrency_key IS NULL OR (
+            j.concurrency_key = ANY($keys::text[])
+            AND (SELECT count(*) FROM jobs r WHERE r.status = 'running'
+                 AND r.concurrency_slot = ($slots::text[])[array_position($keys::text[], j.concurrency_key)])
+              < COALESCE((SELECT l.max_running FROM concurrency_limits l
+                 WHERE l.slot = ($slots::text[])[array_position($keys::text[], j.concurrency_key)]), 1)))
+    ORDER BY j.priority DESC, j.run_after
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
 RETURNING id, kind, payload, attempts, max_attempts;
 ```
+
+The Rust implementation is `hornbill_queue::claim`; keep the two in step.
 
 Heartbeat (stop working if it updates 0 rows):
 
@@ -120,11 +135,33 @@ Worker::new(pool, worker_id).register(ProbeHandler { storage }).run(shutdown).aw
 Long handlers should check `ctx.cancellation()`, which fires on shutdown or a
 lost lease.
 
-## Later
+## Concurrency slots (GPU)
 
-- **GPU concurrency.** The ml and render workers share one GTX 1060. Add a
-  `concurrency_key` (e.g. `gpu`) and claim only when no other job with that key
-  is running, or take a Postgres advisory lock around GPU work.
-- **Cancellation.** `cancelled` exists in the enum; an API endpoint and a
-  handler-side check come with exports.
+The GTX 1060 (3 GB, time-sliced, no memory isolation) can't run two GPU jobs
+at once: they'd share 3 GB and run out of memory
+([ADR-012](../decisions/ADR-012-queue-concurrency-slots.md)).
+
+- A job may carry a **concurrency key**: `JobKind::concurrency_key()` gives
+  `gpu` for `render.export` and `ml.transcribe`, and `EnqueueOptions::for_kind`
+  sets it.
+- A worker holds **slots**: `Worker::with_slot(ConcurrencySlot::new("gpu",
+  "gpu:<node>"))`. Workers on the same machine use the same slot name, so the
+  render and ML workers share it. Each node's GPU has its own slot.
+- Claiming a keyed job needs a slot for that key with room: fewer running jobs
+  in the slot than `concurrency_limits.max_running` (1 when there's no row).
+  The slot is written to `jobs.concurrency_slot`.
+- Claims for a slot are serialised with an advisory transaction lock (tested
+  with 8 workers racing for one slot: exactly one wins). The slot frees when
+  the job completes, fails, is cancelled, or its lease expires.
+- Jobs without a key are unaffected, and a busy GPU never blocks CPU jobs.
+
+Workers also report capabilities to `workers` (`Worker::with_capabilities`,
+refreshed every heartbeat interval, removed on clean shutdown).
+`/api/health` reads it together with slot usage.
+
+**Cancellation:** `hornbill_queue::cancel` sets a queued or running job to
+`cancelled`. A running worker's next heartbeat then fails, which cancels the
+handler through `ctx.cancellation()`.
+
+## Later
 - **Retention.** Prune `succeeded` jobs after N days.

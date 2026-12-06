@@ -84,6 +84,33 @@ and a rollout restart. Read the release notes first: before 1.0, any minor
 or pre-release can include breaking changes.
 Migrations run when the new server starts.
 
+## Server export (render worker)
+
+Off by default (`render.enabled`). The render worker runs on the GPU node,
+requests one GPU (a time-slicing replica is enough) and uses the NVIDIA
+runtime class:
+
+```yaml
+render:
+  enabled: true
+  engine: chrome      # default engine: chrome | native (experimental) | auto
+  encoder: auto       # auto (NVENC if it works) | nvenc | cpu
+  nodeSelector:
+    kubernetes.io/hostname: haziq-homelab
+```
+
+Check NVENC inside the pod:
+
+```bash
+kubectl -n hornbill exec deploy/hornbill-render -- hornbill-render selftest
+curl -s https://<host>/hornbill-api/api/health   # "gpu": "available", render.gpus[...]
+```
+
+GPU jobs run one at a time per node (queue concurrency slot `gpu:<node>`,
+shared with the future ML worker). In this release no render engine ships
+yet, so exports fail with "engine isn't available" until the chrome engine
+lands.
+
 ## Values you'll likely touch
 
 | Value | Default | Notes |
@@ -95,6 +122,7 @@ Migrations run when the new server starts.
 | `postgres.backup.*` | nightly, 14 days | Dumps go to the `hornbill-backups` PVC. |
 | `server.maxUploadBytes` | 20 GiB | Largest single upload. |
 | `web.soundSearchSecret` | unset | Secret with `FREESOUND_*` / `UPSTASH_*` to enable sound search. |
+| `render.enabled`, `render.engine`, `render.encoder` | off, chrome, auto | Server export worker and its defaults. |
 | `*.nodeSelector`, `*.tolerations`, `*.affinity`, `*.resources` | | Per component; GPU workers will be pinned this way. |
 
 See `deploy/helm/hornbill/values.yaml` for everything.

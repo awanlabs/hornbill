@@ -67,8 +67,18 @@ unreachable) and never on input errors. Bad input must never surface as a 5xx.
 `GET /api/health` is public. It returns 200 with `status: "ok"`, or 503 with
 `status: "degraded"`, plus `database`, `queue.depth` and `gpu`. Clients call it
 *before* starting an export or transcription to choose the server or browser
-path up front ([06 Client fallback](06_client_fallback.md)). `gpu` reports
-`unknown` until GPU workers register their capacity.
+path up front ([06 Client fallback](06_client_fallback.md)).
+
+| `gpu` | Meaning |
+|---|---|
+| `unknown` | no render worker running: server export unavailable |
+| `available` | a GPU with working NVENC has a free slot |
+| `busy` | every GPU slot is in use; new GPU jobs wait |
+| `unavailable` | render workers run without a usable GPU (CPU encoding) |
+
+`render` adds detail: live workers, the engines and encoders they can run, and
+each GPU (name, memory, NVENC, slot, running/limit). It's `null` when the
+database is down.
 
 ## Endpoints (v0)
 
@@ -93,6 +103,12 @@ path up front ([06 Client fallback](06_client_fallback.md)). `gpu` reports
 | GET | `/api/assets/{id}/original` | the file; supports `Range` |
 | GET | `/api/assets/{id}/files/{kind}` | derived file (`proxy`, `thumbnail`, `waveform`); `Range`; 404 until produced |
 | DELETE | `/api/assets/{id}` | removes the asset and its bytes |
+| POST | `/api/projects/{id}/exports` | `{ preset?, engine?, encoder? }` → 201. Snapshots the latest saved document; 422 if nothing is saved yet or the preset is invalid. Omitted engine/encoder = the render worker's default |
+| GET | `/api/exports?projectId=` | your exports, newest first (100) |
+| GET | `/api/exports/{id}` | status (`queued`, `rendering`, `ready`, `failed`, `cancelled`), progress, engine/encoder used, error |
+| POST | `/api/exports/{id}/cancel` | stops a queued or rendering export; 409 if finished |
+| GET | `/api/exports/{id}/file` | the MP4; `Range`; 409 until `ready` |
+| DELETE | `/api/exports/{id}` | cancels if active, deletes the row and file |
 
 Uploads use the [tus 1.0.0](https://tus.io/protocols/resumable-upload)
 protocol ([ADR-008](../decisions/ADR-008-tus-uploads.md)), so use a tus client

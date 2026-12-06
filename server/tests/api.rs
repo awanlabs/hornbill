@@ -79,7 +79,7 @@ async fn health_reports_database_and_queue(pool: PgPool) {
     assert_eq!(body["status"], "ok");
     assert_eq!(body["database"], "up");
     assert_eq!(body["queue"]["depth"], 0);
-    assert_eq!(body["gpu"], "unknown");
+    assert_eq!(body["gpu"], "unknown", "no render worker registered");
 }
 
 #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]

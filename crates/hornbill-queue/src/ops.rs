@@ -5,7 +5,7 @@ use hornbill_core::payloads::JobPayload;
 use hornbill_core::{JobId, JobKind, JobStatus};
 use serde::Serialize;
 use serde_json::Value;
-use sqlx::{PgConnection, PgExecutor};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -18,7 +18,8 @@ pub enum QueueError {
     UnknownKind(String),
 }
 
-/// Options for [`enqueue`]. `Default` is priority 0, 5 attempts, run now.
+/// Options for [`enqueue`]. `Default` is priority 0, 5 attempts, run now, no
+/// concurrency key.
 #[derive(Debug, Clone)]
 pub struct EnqueueOptions {
     /// Higher runs first.
@@ -26,6 +27,9 @@ pub struct EnqueueOptions {
     pub max_attempts: i32,
     /// Do not run before this time (None = now).
     pub run_after: Option<DateTime<Utc>>,
+    /// Resource the job occupies while running (e.g. `"gpu"`). Only workers
+    /// holding a slot for this key claim it; see [`ConcurrencySlot`].
+    pub concurrency_key: Option<String>,
 }
 
 impl Default for EnqueueOptions {
@@ -34,17 +38,40 @@ impl Default for EnqueueOptions {
             priority: 0,
             max_attempts: 5,
             run_after: None,
+            concurrency_key: None,
         }
     }
 }
 
 impl EnqueueOptions {
-    /// Defaults with the kind's priority (see [`JobKind::default_priority`]).
+    /// Defaults with the kind's priority and concurrency key (see
+    /// [`JobKind::default_priority`], [`JobKind::concurrency_key`]).
     #[must_use]
     pub fn for_kind(kind: JobKind) -> Self {
         Self {
             priority: kind.default_priority(),
+            concurrency_key: kind.concurrency_key().map(str::to_owned),
             ..Self::default()
+        }
+    }
+}
+
+/// A worker's claim on a shared resource: jobs with concurrency key `key`
+/// run in `slot` (e.g. key `"gpu"`, slot `"gpu:haziq-homelab"`), at most
+/// `concurrency_limits.max_running` at a time (1 when unset), across every
+/// worker on every host that uses the same slot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConcurrencySlot {
+    pub key: String,
+    pub slot: String,
+}
+
+impl ConcurrencySlot {
+    #[must_use]
+    pub fn new(key: impl Into<String>, slot: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            slot: slot.into(),
         }
     }
 }
@@ -72,8 +99,8 @@ pub async fn enqueue(
     let payload = serde_json::to_value(payload)?;
     sqlx::query!(
         r#"
-        INSERT INTO jobs (id, kind, payload, priority, max_attempts, run_after)
-        VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()))
+        INSERT INTO jobs (id, kind, payload, priority, max_attempts, run_after, concurrency_key)
+        VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7)
         "#,
         id as JobId,
         kind.as_str(),
@@ -81,6 +108,7 @@ pub async fn enqueue(
         options.priority,
         options.max_attempts,
         options.run_after,
+        options.concurrency_key,
     )
     .execute(conn)
     .await?;
@@ -98,13 +126,37 @@ pub async fn enqueue_payload<P: JobPayload>(
 
 /// Claim the next runnable job of one of `kinds`, or `None` if there is none.
 /// The job is leased to `worker_id` for `lease`.
+///
+/// Jobs without a concurrency key are always claimable. A job with key `k` is
+/// claimable only if `slots` holds a slot for `k` with room left (fewer
+/// running jobs in that slot than its limit); the slot is recorded on the job.
+/// Claims for the same slot are serialised with an advisory lock, so two
+/// workers can't both take the last place.
 pub async fn claim(
-    executor: impl PgExecutor<'_>,
+    pool: &PgPool,
     worker_id: &str,
     lease: Duration,
     kinds: &[JobKind],
+    slots: &[ConcurrencySlot],
 ) -> Result<Option<ClaimedJob>, QueueError> {
     let kinds: Vec<String> = kinds.iter().map(|kind| kind.as_str().to_owned()).collect();
+    let keys: Vec<String> = slots.iter().map(|slot| slot.key.clone()).collect();
+    let slot_names: Vec<String> = slots.iter().map(|slot| slot.slot.clone()).collect();
+
+    let mut tx = pool.begin().await?;
+    // Deterministic order, so two workers with overlapping slots can't deadlock.
+    let mut lock_order = slot_names.clone();
+    lock_order.sort();
+    lock_order.dedup();
+    for slot in &lock_order {
+        sqlx::query!(
+            "SELECT pg_advisory_xact_lock(hashtext('hornbill.slot:' || $1))",
+            slot
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+
     let row = sqlx::query!(
         r#"
         UPDATE jobs
@@ -113,14 +165,33 @@ pub async fn claim(
             locked_by = $1,
             locked_until = now() + make_interval(secs => $2),
             progress = NULL,
+            concurrency_slot = CASE
+                WHEN jobs.concurrency_key IS NULL THEN NULL
+                ELSE ($5::text[])[array_position($4::text[], jobs.concurrency_key)]
+            END,
             updated_at = now()
         WHERE id = (
-            SELECT id FROM jobs
-            WHERE status = 'queued'
-              AND kind = ANY($3)
-              AND run_after <= now()
-              AND attempts < max_attempts
-            ORDER BY priority DESC, run_after
+            SELECT j.id FROM jobs j
+            WHERE j.status = 'queued'
+              AND j.kind = ANY($3)
+              AND j.run_after <= now()
+              AND j.attempts < j.max_attempts
+              AND (
+                j.concurrency_key IS NULL
+                OR (
+                  j.concurrency_key = ANY($4::text[])
+                  AND (
+                    SELECT count(*) FROM jobs r
+                    WHERE r.status = 'running'
+                      AND r.concurrency_slot = ($5::text[])[array_position($4::text[], j.concurrency_key)]
+                  ) < COALESCE(
+                    (SELECT l.max_running FROM concurrency_limits l
+                     WHERE l.slot = ($5::text[])[array_position($4::text[], j.concurrency_key)]),
+                    1
+                  )
+                )
+              )
+            ORDER BY j.priority DESC, j.run_after
             LIMIT 1
             FOR UPDATE SKIP LOCKED
         )
@@ -129,9 +200,12 @@ pub async fn claim(
         worker_id,
         lease.as_secs_f64(),
         &kinds,
+        &keys,
+        &slot_names,
     )
-    .fetch_optional(executor)
+    .fetch_optional(&mut *tx)
     .await?;
+    tx.commit().await?;
 
     row.map(|row| {
         let kind = row
@@ -274,6 +348,128 @@ pub async fn requeue_expired(executor: impl PgExecutor<'_>) -> Result<u64, Queue
     Ok(result.rows_affected())
 }
 
+/// Cancel a job that hasn't finished. A running job's next heartbeat fails,
+/// which cancels the handler. Returns whether the job was still active.
+pub async fn cancel(executor: impl PgExecutor<'_>, id: JobId) -> Result<bool, QueueError> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE jobs
+        SET status = 'cancelled', locked_by = NULL, locked_until = NULL, updated_at = now()
+        WHERE id = $1 AND status IN ('queued', 'running')
+        "#,
+        id as JobId,
+    )
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// A running worker and what it can do, as it last reported.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerInfo {
+    pub id: String,
+    pub role: String,
+    pub capabilities: Value,
+    pub last_seen_at: DateTime<Utc>,
+}
+
+/// Record (or refresh) a worker and its capabilities.
+pub async fn report_worker(
+    executor: impl PgExecutor<'_>,
+    id: &str,
+    role: &str,
+    capabilities: &Value,
+) -> Result<(), QueueError> {
+    sqlx::query!(
+        r#"
+        INSERT INTO workers (id, role, capabilities)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (id) DO UPDATE
+        SET role = EXCLUDED.role, capabilities = EXCLUDED.capabilities, last_seen_at = now()
+        "#,
+        id,
+        role,
+        capabilities,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+/// Remove a worker that is shutting down cleanly.
+pub async fn forget_worker(executor: impl PgExecutor<'_>, id: &str) -> Result<(), QueueError> {
+    sqlx::query!("DELETE FROM workers WHERE id = $1", id)
+        .execute(executor)
+        .await?;
+    Ok(())
+}
+
+/// Workers seen within `max_age`, optionally only of one role.
+pub async fn live_workers(
+    executor: impl PgExecutor<'_>,
+    role: Option<&str>,
+    max_age: Duration,
+) -> Result<Vec<WorkerInfo>, QueueError> {
+    let rows = sqlx::query_as!(
+        WorkerInfo,
+        r#"
+        SELECT id, role, capabilities, last_seen_at FROM workers
+        WHERE ($1::text IS NULL OR role = $1)
+          AND last_seen_at > now() - make_interval(secs => $2)
+        ORDER BY id
+        "#,
+        role,
+        max_age.as_secs_f64(),
+    )
+    .fetch_all(executor)
+    .await?;
+    Ok(rows)
+}
+
+/// How full a concurrency slot is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlotUsage {
+    pub slot: String,
+    pub running: i64,
+    pub limit: i32,
+}
+
+impl SlotUsage {
+    #[must_use]
+    pub fn has_room(&self) -> bool {
+        self.running < i64::from(self.limit)
+    }
+}
+
+/// Running jobs and limits for each of `slots` (in the same order).
+pub async fn slot_usage(
+    executor: impl PgExecutor<'_>,
+    slots: &[String],
+) -> Result<Vec<SlotUsage>, QueueError> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT s.slot AS "slot!",
+               (SELECT count(*) FROM jobs j
+                WHERE j.status = 'running' AND j.concurrency_slot = s.slot) AS "running!",
+               COALESCE((SELECT l.max_running FROM concurrency_limits l WHERE l.slot = s.slot), 1)
+                   AS "limit!"
+        FROM unnest($1::text[]) WITH ORDINALITY AS s(slot, position)
+        ORDER BY s.position
+        "#,
+        slots,
+    )
+    .fetch_all(executor)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| SlotUsage {
+            slot: row.slot,
+            running: row.running,
+            limit: row.limit,
+        })
+        .collect())
+}
+
 /// Number of jobs waiting to run (reported by `/api/health`).
 pub async fn queue_depth(executor: impl PgExecutor<'_>) -> Result<i64, QueueError> {
     let depth =
@@ -321,13 +517,13 @@ mod tests {
 
         // Other kinds do not see it.
         assert!(
-            claim(&pool, "w1", LEASE, &[JobKind::RenderExport])
+            claim(&pool, "w1", LEASE, &[JobKind::RenderExport], &[])
                 .await
                 .unwrap()
                 .is_none()
         );
 
-        let job = claim(&pool, "w1", LEASE, &[JobKind::MediaProbe])
+        let job = claim(&pool, "w1", LEASE, &[JobKind::MediaProbe], &[])
             .await
             .unwrap()
             .unwrap();
@@ -356,7 +552,7 @@ mod tests {
             tasks.push(tokio::spawn(async move {
                 let worker_id = format!("w{worker}");
                 let mut claimed = Vec::new();
-                while let Some(job) = claim(&pool, &worker_id, LEASE, &[JobKind::MediaProbe])
+                while let Some(job) = claim(&pool, &worker_id, LEASE, &[JobKind::MediaProbe], &[])
                     .await
                     .unwrap()
                 {
@@ -382,7 +578,7 @@ mod tests {
         };
         let id = enqueue_probe(&pool, &options).await;
 
-        claim(&pool, "w1", LEASE, &[JobKind::MediaProbe])
+        claim(&pool, "w1", LEASE, &[JobKind::MediaProbe], &[])
             .await
             .unwrap()
             .unwrap();
@@ -392,7 +588,7 @@ mod tests {
         assert_eq!(after_first, Some(JobStatus::Queued));
         // Backoff: not runnable yet.
         assert!(
-            claim(&pool, "w1", LEASE, &[JobKind::MediaProbe])
+            claim(&pool, "w1", LEASE, &[JobKind::MediaProbe], &[])
                 .await
                 .unwrap()
                 .is_none()
@@ -405,7 +601,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let job = claim(&pool, "w1", LEASE, &[JobKind::MediaProbe])
+        let job = claim(&pool, "w1", LEASE, &[JobKind::MediaProbe], &[])
             .await
             .unwrap()
             .unwrap();
@@ -423,7 +619,7 @@ mod tests {
     #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
     async fn permanent_failures_do_not_retry(pool: PgPool) {
         let id = enqueue_probe(&pool, &EnqueueOptions::default()).await;
-        claim(&pool, "w1", LEASE, &[JobKind::MediaProbe])
+        claim(&pool, "w1", LEASE, &[JobKind::MediaProbe], &[])
             .await
             .unwrap()
             .unwrap();
@@ -437,7 +633,7 @@ mod tests {
     #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
     async fn expired_leases_are_requeued(pool: PgPool) {
         let id = enqueue_probe(&pool, &EnqueueOptions::default()).await;
-        claim(&pool, "dead-worker", LEASE, &[JobKind::MediaProbe])
+        claim(&pool, "dead-worker", LEASE, &[JobKind::MediaProbe], &[])
             .await
             .unwrap()
             .unwrap();
@@ -459,7 +655,7 @@ mod tests {
 
         // The dead worker cannot complete it any more; a live one can.
         assert!(!heartbeat(&pool, id, "dead-worker", LEASE).await.unwrap());
-        let job = claim(&pool, "w2", LEASE, &[JobKind::MediaProbe])
+        let job = claim(&pool, "w2", LEASE, &[JobKind::MediaProbe], &[])
             .await
             .unwrap()
             .unwrap();
@@ -485,5 +681,231 @@ mod tests {
         assert_eq!(backoff(1), Duration::from_secs(2));
         assert_eq!(backoff(3), Duration::from_secs(8));
         assert_eq!(backoff(50), Duration::from_secs(3600));
+    }
+
+    async fn enqueue_render(pool: &PgPool) -> JobId {
+        let mut conn = pool.acquire().await.unwrap();
+        let payload = hornbill_core::payloads::RenderExport {
+            export_id: hornbill_core::ExportId::generate(),
+        };
+        enqueue_payload(
+            &mut conn,
+            &payload,
+            &EnqueueOptions::for_kind(JobKind::RenderExport),
+        )
+        .await
+        .unwrap()
+    }
+
+    fn gpu(slot: &str) -> ConcurrencySlot {
+        ConcurrencySlot::new(hornbill_core::GPU_CONCURRENCY_KEY, slot)
+    }
+
+    const RENDER: &[JobKind] = &[JobKind::RenderExport];
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn gpu_jobs_need_a_slot_and_record_it(pool: PgPool) {
+        let id = enqueue_render(&pool).await;
+        assert!(
+            claim(&pool, "cpu-only", LEASE, RENDER, &[])
+                .await
+                .unwrap()
+                .is_none(),
+            "a worker without a gpu slot never takes gpu jobs"
+        );
+        let job = claim(&pool, "w1", LEASE, RENDER, &[gpu("gpu:node-a")])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(job.id, id);
+        let slot = sqlx::query_scalar!(
+            "SELECT concurrency_slot FROM jobs WHERE id = $1",
+            id as JobId
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(slot.as_deref(), Some("gpu:node-a"));
+        let usage = slot_usage(&pool, &["gpu:node-a".to_owned(), "gpu:idle".to_owned()])
+            .await
+            .unwrap();
+        assert_eq!(
+            usage,
+            vec![
+                SlotUsage {
+                    slot: "gpu:node-a".into(),
+                    running: 1,
+                    limit: 1
+                },
+                SlotUsage {
+                    slot: "gpu:idle".into(),
+                    running: 0,
+                    limit: 1
+                },
+            ]
+        );
+        assert!(!usage[0].has_room());
+        assert!(usage[1].has_room());
+    }
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn one_gpu_job_per_slot_until_it_finishes(pool: PgPool) {
+        enqueue_render(&pool).await;
+        enqueue_render(&pool).await;
+        enqueue_render(&pool).await;
+        let first = claim(&pool, "render-a1", LEASE, RENDER, &[gpu("gpu:node-a")])
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            claim(&pool, "ml-a", LEASE, RENDER, &[gpu("gpu:node-a")])
+                .await
+                .unwrap()
+                .is_none(),
+            "another worker on the same GPU waits"
+        );
+        assert!(
+            claim(&pool, "render-b", LEASE, RENDER, &[gpu("gpu:node-b")])
+                .await
+                .unwrap()
+                .is_some(),
+            "a different GPU has its own slot"
+        );
+        complete(&pool, first.id, "render-a1").await.unwrap();
+        assert!(
+            claim(&pool, "ml-a", LEASE, RENDER, &[gpu("gpu:node-a")])
+                .await
+                .unwrap()
+                .is_some(),
+            "the slot frees when the job finishes"
+        );
+    }
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn simultaneous_claims_respect_the_limit(pool: PgPool) {
+        for _ in 0..6 {
+            enqueue_render(&pool).await;
+        }
+        let claimers = (0..8).map(|n| {
+            let pool = pool.clone();
+            tokio::spawn(async move {
+                claim(&pool, &format!("w{n}"), LEASE, RENDER, &[gpu("gpu:node-a")])
+                    .await
+                    .unwrap()
+                    .is_some()
+            })
+        });
+        let mut won = 0;
+        for claimer in claimers {
+            if claimer.await.unwrap() {
+                won += 1;
+            }
+        }
+        assert_eq!(won, 1, "exactly one of eight racing workers gets the GPU");
+    }
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn limits_raise_the_number_of_running_jobs(pool: PgPool) {
+        sqlx::query!("INSERT INTO concurrency_limits (slot, max_running) VALUES ('gpu:big', 2)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        for _ in 0..3 {
+            enqueue_render(&pool).await;
+        }
+        let slots = [gpu("gpu:big")];
+        assert!(
+            claim(&pool, "w1", LEASE, RENDER, &slots)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            claim(&pool, "w2", LEASE, RENDER, &slots)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            claim(&pool, "w3", LEASE, RENDER, &slots)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn jobs_without_a_key_ignore_slots(pool: PgPool) {
+        enqueue_render(&pool).await;
+        claim(&pool, "w1", LEASE, RENDER, &[gpu("gpu:node-a")])
+            .await
+            .unwrap()
+            .unwrap();
+        enqueue_probe(&pool, &EnqueueOptions::default()).await;
+        let kinds = [JobKind::MediaProbe, JobKind::RenderExport];
+        let job = claim(&pool, "w2", LEASE, &kinds, &[gpu("gpu:node-a")])
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            job.kind,
+            JobKind::MediaProbe,
+            "the busy GPU doesn't block CPU jobs"
+        );
+    }
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn cancel_stops_queued_and_running_jobs(pool: PgPool) {
+        let queued = enqueue_render(&pool).await;
+        assert!(cancel(&pool, queued).await.unwrap());
+        assert!(
+            claim(&pool, "w1", LEASE, RENDER, &[gpu("g")])
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        let running = enqueue_render(&pool).await;
+        claim(&pool, "w1", LEASE, RENDER, &[gpu("g")])
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(cancel(&pool, running).await.unwrap());
+        assert!(
+            !heartbeat(&pool, running, "w1", LEASE).await.unwrap(),
+            "the running worker loses its lease, which cancels the handler"
+        );
+        assert!(!cancel(&pool, running).await.unwrap(), "already cancelled");
+        assert_eq!(status(&pool, running).await.0, JobStatus::Cancelled);
+    }
+
+    #[sqlx::test(migrator = "hornbill_db::MIGRATOR")]
+    async fn workers_report_capabilities(pool: PgPool) {
+        let caps = serde_json::json!({ "gpu": { "name": "GTX 1060" } });
+        report_worker(&pool, "render-1", "render", &caps)
+            .await
+            .unwrap();
+        report_worker(&pool, "media-1", "media", &serde_json::json!({}))
+            .await
+            .unwrap();
+        let render = live_workers(&pool, Some("render"), Duration::from_secs(60))
+            .await
+            .unwrap();
+        assert_eq!(render.len(), 1);
+        assert_eq!(render[0].capabilities["gpu"]["name"], "GTX 1060");
+        assert_eq!(
+            live_workers(&pool, None, Duration::from_secs(60))
+                .await
+                .unwrap()
+                .len(),
+            2
+        );
+        forget_worker(&pool, "render-1").await.unwrap();
+        assert!(
+            live_workers(&pool, Some("render"), Duration::from_secs(60))
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 }

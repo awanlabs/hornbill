@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO workers (id, role, capabilities)\n        VALUES ($1, $2, $3)\n        ON CONFLICT (id) DO UPDATE\n        SET role = EXCLUDED.role, capabilities = EXCLUDED.capabilities, last_seen_at = now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "288f542bfc6b0689080a35e9dc8e36114f34616a81b8f3b6f0a53432faf42328"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE exports SET status = 'failed', error = $2, finished_at = now()\n        WHERE id = $1 AND status IN ('queued', 'rendering')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7f11fa03954884a87ac4c57d0200b3a592f1828aec99e07bf505b9e9630362ca"
+}
