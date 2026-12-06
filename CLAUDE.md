@@ -14,7 +14,7 @@ reintroduce OpenCut branding.
 
 | Path | Lang | Notes |
 |---|---|---|
-| `server/` | Rust | axum API, `routes/*` + `error.rs` + `auth.rs`; bin `openapi` prints the spec |
+| `server/` | Rust | axum API, `routes/*` + `error.rs` + `auth/` (sessions, API keys, CSRF); bin `openapi` prints the spec |
 | `workers/media`, `workers/render` | Rust | `JobHandler` impls run by `hornbill_queue::Worker` |
 | `workers/ml` | Python | planned; claims jobs with the SQL in `docs/architecture/03_job_queue.md` |
 | `crates/hornbill-core` | Rust | ids, `JobKind`, `WorkerRole`, job payloads (pure) |
@@ -32,7 +32,7 @@ reintroduce OpenCut branding.
 ## Commands
 
 ```bash
-# Postgres for tests/dev (server DB "hornbill", web DB "hornbill_web")
+# Postgres for tests/dev (database "hornbill")
 docker compose -f deploy/docker-compose.yml up -d db
 export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
 
@@ -71,5 +71,6 @@ Read `docs/guardrails/NEVER_DO.md` and `ALWAYS_DO.md`. The essentials:
   was already the case upstream).
 - `bun run lint` in `web/` reports about 128 upstream lint issues (also
   inherited).
-- `HORNBILL_AUTH_MODE` has only `none` and `dev`; OIDC and API keys are not
-  built yet.
+- `HORNBILL_AUTH_MODE` is `local` (accounts, default) or `dev`. OIDC is not
+  built yet. Login rate limiting is per email only (no per-IP limit until a
+  trusted-proxy setting exists).

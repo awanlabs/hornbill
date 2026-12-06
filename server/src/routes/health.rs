@@ -63,6 +63,7 @@ pub struct HealthResponse {
     path = "/health",
     tag = "server",
     operation_id = "getHealth",
+    security(()),
     responses(
         (status = 200, description = "Server is healthy", body = HealthResponse),
         (status = 503, description = "Server is degraded", body = HealthResponse),

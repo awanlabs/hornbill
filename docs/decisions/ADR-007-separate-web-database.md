@@ -1,6 +1,6 @@
 # ADR-007: Web legacy auth in a separate database
 
-- **Status:** Accepted (2026-12-05)
+- **Status:** Superseded by [ADR-010](ADR-010-local-accounts.md) (2026-12-06): the web database is gone
 
 ## Context
 

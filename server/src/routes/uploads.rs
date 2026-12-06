@@ -70,6 +70,7 @@ async fn add_tus_resumable(mut response: Response) -> Response {
     path = "/uploads",
     tag = "uploads",
     operation_id = "uploadOptions",
+    security(()),
     responses((
         status = 204,
         description = "tus capabilities",

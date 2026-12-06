@@ -65,13 +65,16 @@ bun dev:web
 
 # API (http://localhost:3283/api/docs) and media worker
 export DATABASE_URL=postgres://hornbill:hornbill@localhost:5432/hornbill
-HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server
+HORNBILL_AUTH_MODE=dev cargo run -p hornbill-server   # no sign-in; drop it to use accounts
 cargo run -p hornbill-media
 ```
 
-To save projects on the server instead of in the browser, start the editor with
-`NEXT_PUBLIC_HORNBILL_API_URL=http://localhost:3283 bun dev:web` (or set it in
-`web/.env.local`).
+To keep projects and media on the server instead of in the browser, start the
+editor with `NEXT_PUBLIC_HORNBILL_API_URL=http://localhost:3283 bun dev:web` (or
+set it in `web/.env.local`). With the default `HORNBILL_AUTH_MODE=local`, the
+first visit asks you to create the admin account; the admin adds everyone else
+under Settings. Before exposing a server, set `HORNBILL_PUBLIC_URL` to the
+address people use (it turns on the CSRF origin check).
 
 Or run the backend in containers: `docker compose -f deploy/docker-compose.yml up -d server media`.
 

@@ -1,4 +1,4 @@
-import { createHornbillClient } from "@hornbill/sdk";
+import { getHornbillClient } from "@/services/hornbill-api";
 import {
 	HORNBILL_API_PROXY_PATH,
 	isServerProjectsEnabled,
@@ -28,7 +28,7 @@ export function getServerMedia(): {
 		return instance;
 	}
 	const api = createServerMediaApi({
-		client: createHornbillClient({ baseUrl: HORNBILL_API_PROXY_PATH }),
+		client: getHornbillClient(),
 		baseUrl: HORNBILL_API_PROXY_PATH,
 	});
 	const uploader = createTusUploader({

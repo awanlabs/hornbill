@@ -6,7 +6,9 @@
 //! | `DATABASE_URL` | required | all |
 //! | `HORNBILL_STORAGE_ROOT` | `./data` | all |
 //! | `HORNBILL_BIND` | `0.0.0.0:3283` | server |
-//! | `HORNBILL_AUTH_MODE` | `none` | server |
+//! | `HORNBILL_AUTH_MODE` | `local` | server |
+//! | `HORNBILL_PUBLIC_URL` | unset | server (enables the CSRF origin check) |
+//! | `HORNBILL_COOKIE_SECURE` | `true` | server |
 //! | `HORNBILL_MAX_UPLOAD_BYTES` | `21474836480` (20 GiB) | server |
 //! | `HORNBILL_WORKER_ID` | `<role>-<hostname>` | workers |
 //! | `HORNBILL_LOG_FORMAT` | `pretty` | all |
@@ -40,8 +42,8 @@ pub enum ConfigError {
 /// How the API authenticates requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuthMode {
-    /// Reject every authenticated request. The safe default until OIDC lands.
-    None,
+    /// Local accounts: email + password, browser sessions, API keys.
+    Local,
     /// Every request acts as a single local development user. Never expose
     /// a server running in this mode.
     Dev,
@@ -52,9 +54,9 @@ impl FromStr for AuthMode {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "none" => Ok(Self::None),
+            "local" => Ok(Self::Local),
             "dev" => Ok(Self::Dev),
-            other => Err(format!("{other:?} (expected \"none\" or \"dev\")")),
+            other => Err(format!("{other:?} (expected \"local\" or \"dev\")")),
         }
     }
 }
@@ -87,6 +89,12 @@ pub struct Config {
     pub worker_id: String,
     pub log_format: LogFormat,
     pub max_upload_bytes: u64,
+    /// Public origin of the web app, e.g. `https://hornbill.example.com`.
+    /// When set, cookie-authenticated writes must come from this origin.
+    pub public_url: Option<String>,
+    /// Mark the session cookie `Secure` (HTTPS only). Disable only for
+    /// plain-HTTP setups other than localhost.
+    pub cookie_secure: bool,
 }
 
 impl Config {
@@ -120,7 +128,7 @@ impl Config {
         )?;
         let auth_mode = parse(
             "HORNBILL_AUTH_MODE",
-            get("HORNBILL_AUTH_MODE").as_deref().unwrap_or("none"),
+            get("HORNBILL_AUTH_MODE").as_deref().unwrap_or("local"),
         )?;
         let log_format = parse(
             "HORNBILL_LOG_FORMAT",
@@ -129,6 +137,17 @@ impl Config {
         let max_upload_bytes = match get("HORNBILL_MAX_UPLOAD_BYTES") {
             Some(value) => parse("HORNBILL_MAX_UPLOAD_BYTES", &value)?,
             None => DEFAULT_MAX_UPLOAD_BYTES,
+        };
+        let public_url = get("HORNBILL_PUBLIC_URL").map(|url| url.trim_end_matches('/').to_owned());
+        let cookie_secure = match get("HORNBILL_COOKIE_SECURE").as_deref() {
+            None | Some("true" | "1") => true,
+            Some("false" | "0") => false,
+            Some(other) => {
+                return Err(ConfigError::Invalid {
+                    name: "HORNBILL_COOKIE_SECURE",
+                    reason: format!("{other:?} (expected true or false)"),
+                });
+            }
         };
         let worker_id = get("HORNBILL_WORKER_ID").unwrap_or_else(|| {
             let host = get("HOSTNAME").unwrap_or_else(|| "local".to_owned());
@@ -144,6 +163,8 @@ impl Config {
             worker_id,
             log_format,
             max_upload_bytes,
+            public_url,
+            cookie_secure,
         })
     }
 }
@@ -226,9 +247,11 @@ mod tests {
         assert_eq!(config.bind, DEFAULT_BIND.parse().unwrap());
         assert_eq!(
             config.auth_mode,
-            AuthMode::None,
-            "auth is closed unless opted in"
+            AuthMode::Local,
+            "real accounts by default"
         );
+        assert!(config.cookie_secure);
+        assert_eq!(config.public_url, None);
         assert_eq!(config.storage_root, PathBuf::from("./data"));
         assert_eq!(config.worker_id, "server-local");
         assert_eq!(config.max_upload_bytes, DEFAULT_MAX_UPLOAD_BYTES);

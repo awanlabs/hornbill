@@ -11,8 +11,9 @@ editing an accepted one; mark the old one *Superseded by ADR-NNN*.
 | [004](ADR-004-one-image-binary-per-role.md) | One image, one binary per role; ml separate | Accepted |
 | [005](ADR-005-relative-content-addressed-storage.md) | Relative, content-addressed storage paths | Accepted |
 | [006](ADR-006-timeline-single-source.md) | Timeline document modelled once, in Rust | Accepted |
-| [007](ADR-007-separate-web-database.md) | Web legacy auth in a separate database | Accepted |
+| [007](ADR-007-separate-web-database.md) | Web legacy auth in a separate database | Superseded by 010 |
 | [008](ADR-008-tus-uploads.md) | Resumable uploads with our own minimal tus server | Accepted |
 | [009](ADR-009-ffmpeg-subprocess.md) | Media processing with the ffmpeg CLI as a subprocess | Accepted |
+| [010](ADR-010-local-accounts.md) | Local accounts with server-side sessions and API keys | Accepted |
 
 Template: Context → Decision → Consequences (+ Alternatives considered).

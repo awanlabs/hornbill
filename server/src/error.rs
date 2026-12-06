@@ -39,6 +39,7 @@ pub struct ApiError {
     detail: String,
     issues: Vec<ValidationIssue>,
     current_version: Option<i32>,
+    retry_after_secs: Option<u64>,
 }
 
 impl ApiError {
@@ -49,6 +50,20 @@ impl ApiError {
             detail: detail.into(),
             issues: Vec::new(),
             current_version: None,
+            retry_after_secs: None,
+        }
+    }
+
+    /// Authenticated, but not allowed (e.g. not an admin, bad origin).
+    pub fn forbidden(detail: impl Into<String>) -> Self {
+        Self::new(StatusCode::FORBIDDEN, "forbidden", detail)
+    }
+
+    /// Rate-limited; the client should wait `retry_after_secs`.
+    pub fn too_many_requests(detail: impl Into<String>, retry_after_secs: u64) -> Self {
+        Self {
+            retry_after_secs: Some(retry_after_secs),
+            ..Self::new(StatusCode::TOO_MANY_REQUESTS, "too_many_requests", detail)
         }
     }
 
@@ -177,6 +192,11 @@ impl IntoResponse for ApiError {
             header::CONTENT_TYPE,
             HeaderValue::from_static("application/problem+json"),
         );
+        if let Some(seconds) = self.retry_after_secs {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+        }
         response
     }
 }

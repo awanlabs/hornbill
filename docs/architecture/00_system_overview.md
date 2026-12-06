@@ -37,9 +37,9 @@ flowchart TB
     pg -. "NOTIFY hornbill_jobs" .-> media & render & ml
 ```
 
-The web app still carries OpenCut's Next.js API routes and better-auth tables;
-these live in a separate `hornbill_web` database until server-side OIDC
-replaces them ([ADR-007](../decisions/ADR-007-separate-web-database.md)).
+Accounts, sessions and API keys live in the server
+([ADR-010](../decisions/ADR-010-local-accounts.md)). The web app keeps a few
+OpenCut Next.js API routes (sound search, health) and has no database of its own.
 
 ## Code
 

@@ -13,6 +13,7 @@ chrono = { workspace = true }
 hornbill-core = { workspace = true, features = ["sqlx"] }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true }

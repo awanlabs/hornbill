@@ -1,6 +1,7 @@
 use anyhow::Context;
 use hornbill_config::{AuthMode, Config, init_tracing, shutdown_signal};
 use hornbill_core::WorkerRole;
+use hornbill_server::state::AuthSettings;
 use hornbill_server::{AppState, Auth, app};
 use hornbill_storage::LocalFs;
 use tracing::{info, warn};
@@ -27,16 +28,29 @@ async fn main() -> anyhow::Result<()> {
             );
             Auth::Dev(user)
         }
-        AuthMode::None => {
-            warn!(
-                "HORNBILL_AUTH_MODE=none: authenticated endpoints return 401 until auth is configured"
-            );
-            Auth::Disabled
+        AuthMode::Local => {
+            if !hornbill_db::users::any_accounts(&db)
+                .await
+                .context("checking for accounts")?
+            {
+                warn!(
+                    "no accounts yet: open the editor to create the admin account (first-run setup)"
+                );
+            }
+            if config.public_url.is_none() {
+                warn!("HORNBILL_PUBLIC_URL is not set: the CSRF origin check is off");
+            }
+            Auth::Local
         }
     };
 
     let state = AppState::new(db, LocalFs::new(&config.storage_root), auth)
-        .with_max_upload_bytes(config.max_upload_bytes);
+        .with_max_upload_bytes(config.max_upload_bytes)
+        .with_auth_settings(AuthSettings {
+            public_url: config.public_url.clone(),
+            cookie_secure: config.cookie_secure,
+            ..AuthSettings::default()
+        });
 
     // Discard resumable uploads that were abandoned.
     let sweeper_state = state.clone();
@@ -47,6 +61,9 @@ async fn main() -> anyhow::Result<()> {
             if let Err(err) = hornbill_server::routes::uploads::sweep_expired(&sweeper_state).await
             {
                 warn!(status = %err.status(), "sweeping expired uploads failed");
+            }
+            if let Err(err) = hornbill_db::sessions::delete_expired(&sweeper_state.db).await {
+                warn!(error = %err, "sweeping expired sessions failed");
             }
         }
     });

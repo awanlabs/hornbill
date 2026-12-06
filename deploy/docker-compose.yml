@@ -8,7 +8,6 @@ services:
       POSTGRES_DB: hornbill
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -62,16 +61,12 @@ services:
       - "3100:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://hornbill:hornbill@db:5432/hornbill_web
-      - BETTER_AUTH_SECRET=your-production-secret-key-here
       - UPSTASH_REDIS_REST_URL=http://serverless-redis-http:80
       - UPSTASH_REDIS_REST_TOKEN=example_token
       - NEXT_PUBLIC_SITE_URL=http://localhost:3100
       - FREESOUND_CLIENT_ID=${FREESOUND_CLIENT_ID}
       - FREESOUND_API_KEY=${FREESOUND_API_KEY}
     depends_on:
-      db:
-        condition: service_healthy
       serverless-redis-http:
         condition: service_healthy
       server:
@@ -93,8 +88,14 @@ services:
     environment:
       HORNBILL_ROLE: server
       DATABASE_URL: postgres://hornbill:hornbill@db:5432/hornbill
-      # Dev only: every request acts as one local user. Never expose this.
-      HORNBILL_AUTH_MODE: dev
+      # Local accounts (the default). The first visit to the editor creates
+      # the admin. HORNBILL_AUTH_MODE=dev skips sign-in; never expose that.
+      HORNBILL_AUTH_MODE: local
+      # Origin the browser uses; enables the CSRF origin check.
+      HORNBILL_PUBLIC_URL: http://localhost:3100
+      # Plain HTTP here. Behind HTTPS (Cloudflare Tunnel, reverse proxy)
+      # remove this so the session cookie is Secure.
+      HORNBILL_COOKIE_SECURE: "false"
       RUST_LOG: info
     volumes:
       - hornbill_data:/data

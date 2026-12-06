@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE api_keys SET last_used_at = now()\n        WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f4b1425e5c46ff84d49433da4e6370906c58692de8e744a2a82b3365710f6e9"
+}

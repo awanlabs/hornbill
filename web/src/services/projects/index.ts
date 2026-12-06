@@ -1,4 +1,8 @@
-import { createHornbillClient } from "@hornbill/sdk";
+import {
+	getHornbillClient,
+	HORNBILL_API_PROXY_PATH,
+	isServerEnabled,
+} from "@/services/hornbill-api";
 import { storageService } from "@/services/storage/service";
 import { projectCodec } from "./codec";
 import { createLocalProjectStore } from "./local-store";
@@ -7,15 +11,11 @@ import type { ProjectStore } from "./types";
 
 export * from "./types";
 
-/**
- * Same-origin path that Next.js rewrites to the Hornbill API (see
- * `next.config.ts`), so the browser never makes cross-origin requests.
- */
-export const HORNBILL_API_PROXY_PATH = "/hornbill-api";
+export { HORNBILL_API_PROXY_PATH };
 
 /** Projects live on the server when an API URL is configured. */
 export function isServerProjectsEnabled(): boolean {
-	return Boolean(process.env.NEXT_PUBLIC_HORNBILL_API_URL);
+	return isServerEnabled();
 }
 
 let store: ProjectStore | undefined;
@@ -23,7 +23,7 @@ let store: ProjectStore | undefined;
 export function getProjectStore(): ProjectStore {
 	store ??= isServerProjectsEnabled()
 		? createServerProjectStore({
-				client: createHornbillClient({ baseUrl: HORNBILL_API_PROXY_PATH }),
+				client: getHornbillClient(),
 				codec: projectCodec,
 			})
 		: createLocalProjectStore({ storage: storageService });

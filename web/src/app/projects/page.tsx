@@ -47,6 +47,7 @@ import {
 	InformationCircleIcon,
 } from "@hugeicons/core-free-icons";
 import { OcVideoIcon } from "@/components/icons";
+import { AccountMenu } from "@/services/auth";
 import { Label } from "@/components/ui/label";
 import {
 	ContextMenu,
@@ -183,6 +184,7 @@ function ProjectsHeader() {
 				<div className="flex items-center gap-3 md:gap-4">
 					<SearchBar className="hidden md:block" />
 					<NewProjectButton />
+					<AccountMenu />
 				</div>
 			</div>
 			<SearchBar className="block md:hidden mb-4" />
